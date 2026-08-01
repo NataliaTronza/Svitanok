@@ -726,13 +726,24 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
         <button data-dur="0">Поки не вимкну</button>
       </div>
     </div>
-    <div class="row hidden" id="rowExact">
-      <div class="rl"><b>Точні будильники</b><span id="exactState">дозволено</span></div>
-      <div class="rv">›</div>
-    </div>
-    <div class="row hidden" id="rowBattery">
-      <div class="rl"><b>Робота у фоні</b><span>зняти обмеження батареї</span></div>
-      <div class="rv">›</div>
+    <div class="hidden" id="nativeChecks">
+      <label style="display:block;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:18px 0 9px">Готовність до сигналу</label>
+      <div class="row" id="rowNotif">
+        <div class="rl"><b>Сповіщення</b><span id="stNotif">перевіряю…</span></div>
+        <div class="rv" id="ivNotif">›</div>
+      </div>
+      <div class="row" id="rowFsi">
+        <div class="rl"><b>Сигнал на весь екран</b><span id="stFsi">перевіряю…</span></div>
+        <div class="rv" id="ivFsi">›</div>
+      </div>
+      <div class="row" id="rowExact">
+        <div class="rl"><b>Точні будильники</b><span id="stExact">перевіряю…</span></div>
+        <div class="rv" id="ivExact">›</div>
+      </div>
+      <div class="row" id="rowBattery">
+        <div class="rl"><b>Робота у фоні</b><span>зняти обмеження батареї</span></div>
+        <div class="rv">›</div>
+      </div>
     </div>
     <p class="note" id="modeNote">
       У браузері будильник спрацює лише коли вкладка відкрита — це обмеження браузера.
@@ -1064,20 +1075,34 @@ function stopPreview(){clearTimeout(previewTO);stopSound();previewId=null;}
 
 /* ===================== ANDROID: НАТИВНИЙ БУДИЛЬНИК ===================== */
 const Native={
-  on:false, plug:null, exact:true,
+  on:false, plug:null, exact:true, notif:true, fsi:true,
   async init(){
     const C=window.Capacitor;
     if(!C||typeof C.isNativePlatform!=='function'||!C.isNativePlatform())return;
     this.plug=(C.Plugins||{}).SvitanokAlarm;
     if(!this.plug)return;
     this.on=true;
-    try{const r=await this.plug.ensurePermissions();this.exact=!r||r.exact!==false;}catch(e){}
+    await this.status();
     try{this.plug.addListener('alarmFired',d=>fireById(d&&d.id));}catch(e){}
     document.addEventListener('visibilitychange',()=>{
-      if(document.visibilityState==='visible')this.checkPending();
+      if(document.visibilityState==='visible'){
+        this.checkPending();
+        this.status().then(()=>{ if(!$('#nativeChecks').classList.contains('hidden'))renderChecks(); });
+      }
     });
     await this.checkPending();
     await this.sync();
+  },
+  async status(){
+    if(!this.on)return;
+    try{
+      const r=await this.plug.ensurePermissions();
+      if(r){
+        this.exact=r.exact!==false;
+        this.notif=r.notifications!==false;
+        this.fsi=r.fullScreen!==false;
+      }
+    }catch(e){}
   },
   async sync(){
     if(!this.on)return;
@@ -1095,7 +1120,9 @@ const Native={
     try{await this.plug.clearPending();}catch(e){}
   },
   openExact(){ if(this.on&&this.plug.openExactAlarmSettings)this.plug.openExactAlarmSettings(); },
-  openBattery(){ if(this.on&&this.plug.openBatterySettings)this.plug.openBatterySettings(); }
+  openBattery(){ if(this.on&&this.plug.openBatterySettings)this.plug.openBatterySettings(); },
+  openNotif(){ if(this.on&&this.plug.openNotificationSettings)this.plug.openNotificationSettings(); },
+  openFsi(){ if(this.on&&this.plug.openFullScreenSettings)this.plug.openFullScreenSettings(); }
 };
 function fireById(id){
   if(!id||ringing)return;
@@ -1617,10 +1644,9 @@ $('#btnSettings').onclick=()=>{
   $('#setLow').classList.toggle('on',S.settings.lowfx);
   syncSeg('#setDur','dur',S.settings.defDur);
   applyTheme();
-  $('#rowExact').classList.toggle('hidden',!Native.on);
-  $('#rowBattery').classList.toggle('hidden',!Native.on);
+  $('#nativeChecks').classList.toggle('hidden',!Native.on);
   if(Native.on){
-    $('#exactState').textContent=Native.exact?'дозволено':'потрібен дозвіл — торкніться';
+    Native.status().then(renderChecks);
     $('#modeNote').textContent='Будильник працює у фоні через системний планувальник — застосунок можна закривати.';
   }
   $('#storeNote').textContent=Store.mode==='cloud'
@@ -1639,6 +1665,18 @@ $('#setNotif').onclick=async()=>{
   }
   S.settings.notif=want;$('#setNotif').classList.toggle('on',want);save();
 };
+function renderChecks(){
+  const mark=(ok,idSt,idIv,okTxt,badTxt)=>{
+    $(idSt).textContent=ok?okTxt:badTxt;
+    $(idIv).textContent=ok?'✓':'!';
+    $(idIv).style.color=ok?'var(--accent)':'#E0705F';
+  };
+  mark(Native.notif,'#stNotif','#ivNotif','дозволено','вимкнено — торкніться');
+  mark(Native.fsi,'#stFsi','#ivFsi','дозволено','потрібен дозвіл — торкніться');
+  mark(Native.exact,'#stExact','#ivExact','дозволено','потрібен дозвіл — торкніться');
+}
+$('#rowNotif').onclick=()=>Native.openNotif();
+$('#rowFsi').onclick=()=>Native.openFsi();
 $('#rowExact').onclick=()=>Native.openExact();
 $('#rowBattery').onclick=()=>Native.openBattery();
 $('#setSec').onclick=()=>{S.settings.showSec=!S.settings.showSec;$('#setSec').classList.toggle('on',S.settings.showSec);save();};

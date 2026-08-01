@@ -1,8 +1,8 @@
 package com.feenko.svitanok;
 
-import android.app.KeyguardManager;
-import android.content.Context;
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
@@ -21,6 +21,16 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().getSettings()
                     .setMediaPlaybackRequiresUserGesture(false);
         }
+
+        // без цього дозволу сповіщення не публікується,
+        // а разом з ним не спрацьовує й повноекранний сигнал
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9001);
+            }
+        }
+
         applyAlarmWindowFlags(getIntent());
     }
 
@@ -31,23 +41,26 @@ public class MainActivity extends BridgeActivity {
         applyAlarmWindowFlags(intent);
     }
 
-    /** Показати вікно поверх блокування й увімкнути екран. */
+    /**
+     * Показати вікно ПОВЕРХ екрана блокування — так само, як це роблять дзвінки.
+     *
+     * Свідомо НЕ викликаємо requestDismissKeyguard: він показав би запит
+     * PIN-коду замість сигналу. Екран блокування лишається на місці,
+     * а будильник малюється над ним.
+     */
     private void applyAlarmWindowFlags(Intent intent) {
-        boolean isAlarm = intent != null && intent.hasExtra("alarmId");
-
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        boolean isAlarm = intent != null && intent.hasExtra("alarmId");
         if (!isAlarm) return;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
-            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-            if (km != null) km.requestDismissKeyguard(this, null);
         } else {
             getWindow().addFlags(
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                            | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
     }
 }

@@ -34,7 +34,7 @@ public class AlarmPlugin extends Plugin {
     public static final String PREFS   = "svitanok";
     public static final String K_LIST  = "scheduled";
     public static final String K_PEND  = "pending";
-    public static final String CHANNEL = "svitanok_alarm";
+    public static final String CHANNEL = "svitanok_alarm_v2";
 
     private static AlarmPlugin instance;
 
@@ -112,12 +112,47 @@ public class AlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Повний стан усіх дозволів, від яких залежить повноекранний сигнал. */
     @PluginMethod
     public void ensurePermissions(PluginCall call) {
         Context ctx = getContext();
+        NotificationManager nm =
+                (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+
+        boolean notif = nm == null || nm.areNotificationsEnabled();
+        boolean fsi   = true;
+        if (Build.VERSION.SDK_INT >= 34 && nm != null) fsi = nm.canUseFullScreenIntent();
+
         JSObject ret = new JSObject();
         ret.put("exact", canScheduleExact(ctx));
+        ret.put("notifications", notif);
+        ret.put("fullScreen", fsi);
         call.resolve(ret);
+    }
+
+    /** Android 14+: окремий дозвіл «Сповіщення на весь екран». */
+    @PluginMethod
+    public void openFullScreenSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        } else {
+            openNotificationSettings(call);
+            return;
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        Context ctx = getContext();
+        Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
+        call.resolve();
     }
 
     /** Відкриває системний екран «Будильники та нагадування». */
