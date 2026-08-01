@@ -1,0 +1,202 @@
+package com.feenko.svitanok;
+
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Міст між веб-частиною і системним будильником Android.
+ *
+ * Веб надсилає повний список активних будильників (scheduleAll) щоразу,
+ * коли щось змінюється. Плагін скасовує старі й реєструє нові через
+ * AlarmManager.setAlarmClock — це єдиний режим, який гарантовано
+ * пробиває Doze і показує іконку будильника в статусбарі.
+ */
+@CapacitorPlugin(name = "SvitanokAlarm")
+public class AlarmPlugin extends Plugin {
+
+    public static final String PREFS   = "svitanok";
+    public static final String K_LIST  = "scheduled";
+    public static final String K_PEND  = "pending";
+    public static final String CHANNEL = "svitanok_alarm";
+
+    private static AlarmPlugin instance;
+
+    @Override
+    public void load() {
+        instance = this;
+    }
+
+    /** Викликається з AlarmReceiver, коли застосунок уже живий. */
+    public static void emitFired(String id) {
+        if (instance == null) return;
+        JSObject o = new JSObject();
+        o.put("id", id);
+        instance.notifyListeners("alarmFired", o, true);
+    }
+
+    // ---------------------------------------------------------------- методи
+
+    @PluginMethod
+    public void scheduleAll(PluginCall call) {
+        Context ctx = getContext();
+        JSArray arr = call.getArray("alarms");
+        cancelStored(ctx);
+
+        JSONArray keep = new JSONArray();
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                try {
+                    JSONObject a = arr.getJSONObject(i);
+                    String id   = a.getString("id");
+                    long   at   = a.getLong("at");
+                    String lbl  = a.optString("label", "Будильник");
+                    if (at <= System.currentTimeMillis()) continue;
+                    schedule(ctx, id, at, lbl);
+                    JSONObject k = new JSONObject();
+                    k.put("id", id); k.put("at", at); k.put("label", lbl);
+                    keep.put(k);
+                } catch (Exception ignored) { }
+            }
+        }
+        prefs(ctx).edit().putString(K_LIST, keep.toString()).apply();
+
+        JSObject ret = new JSObject();
+        ret.put("count", keep.length());
+        ret.put("exact", canScheduleExact(ctx));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void cancelAll(PluginCall call) {
+        Context ctx = getContext();
+        cancelStored(ctx);
+        prefs(ctx).edit().putString(K_LIST, "[]").apply();
+        call.resolve();
+    }
+
+    /** Який будильник щойно спрацював, поки застосунок був закритий. */
+    @PluginMethod
+    public void getPending(PluginCall call) {
+        SharedPreferences p = prefs(getContext());
+        String id = p.getString(K_PEND, null);
+        JSObject ret = new JSObject();
+        if (id != null) ret.put("id", id);
+        call.resolve(ret);
+    }
+
+    /** Веб викликає після того, як показав екран дзвінка. */
+    @PluginMethod
+    public void clearPending(PluginCall call) {
+        Context ctx = getContext();
+        prefs(ctx).edit().remove(K_PEND).apply();
+        NotificationManager nm =
+                (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancelAll();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void ensurePermissions(PluginCall call) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        ret.put("exact", canScheduleExact(ctx));
+        call.resolve(ret);
+    }
+
+    /** Відкриває системний екран «Будильники та нагадування». */
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
+    }
+
+    /** Відкриває налаштування батареї — щоб зняти обмеження на фон. */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getContext().getPackageName()));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    // ---------------------------------------------------------------- службове
+
+    static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static boolean canScheduleExact(Context ctx) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return am.canScheduleExactAlarms();
+        return true;
+    }
+
+    static PendingIntent firePI(Context ctx, String id, String label) {
+        Intent i = new Intent(ctx, AlarmReceiver.class)
+                .setAction("com.feenko.svitanok.FIRE")
+                .putExtra("id", id)
+                .putExtra("label", label);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(ctx, id.hashCode(), i, flags);
+    }
+
+    /** Реєструє один будильник. Публічний — ним же користується BootReceiver. */
+    public static void schedule(Context ctx, String id, long at, String label) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+
+        Intent open = new Intent(ctx, MainActivity.class);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent show = PendingIntent.getActivity(ctx, id.hashCode() + 7, open, flags);
+
+        PendingIntent fire = firePI(ctx, id, label);
+        try {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), fire);
+        } catch (SecurityException e) {
+            // немає дозволу на точні будильники — ставимо приблизний, краще ніж нічого
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire);
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, at, fire);
+            }
+        }
+    }
+
+    private static void cancelStored(Context ctx) {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        try {
+            JSONArray old = new JSONArray(prefs(ctx).getString(K_LIST, "[]"));
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject a = old.getJSONObject(i);
+                am.cancel(firePI(ctx, a.getString("id"), a.optString("label", "")));
+            }
+        } catch (Exception ignored) { }
+    }
+}

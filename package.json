@@ -1,0 +1,17 @@
+{
+  "name": "svitanok",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Svitanok — гнучкий будильник, таймер і секундомір",
+  "scripts": {
+    "open": "cap open android",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

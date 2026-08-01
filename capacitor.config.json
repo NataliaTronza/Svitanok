@@ -1,0 +1,11 @@
+{
+  "appId": "com.feenko.svitanok",
+  "appName": "Svitanok",
+  "webDir": "web",
+  "android": {
+    "backgroundColor": "#2B2350",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": true
+  },
+  "server": { "androidScheme": "https" }
+}
