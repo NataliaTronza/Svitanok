@@ -1090,21 +1090,24 @@ function stopPreview(){clearTimeout(previewTO);stopSound();previewId=null;}
 /* ===================== ANDROID: НАТИВНИЙ БУДИЛЬНИК ===================== */
 const Native={
   on:false, plug:null, exact:true, notif:true, fsi:true, overlay:true,
-  count:null, err:'браузер — нативний шар відсутній',
+  count:null, plat:'—', err:'Capacitor не знайдено',
   async init(){
     const C=window.Capacitor;
-    if(!C||typeof C.isNativePlatform!=='function'||!C.isNativePlatform())return;
+    if(!C){ this.plat='браузер'; this.err='Capacitor не знайдено'; return; }
+
+    try{ this.plat = typeof C.getPlatform==='function' ? C.getPlatform() : (C.platform||'?'); }
+    catch(e){ this.plat='?'; }
 
     // два способи дістати плагін: сучасний і застарілий
     let p=null;
     try{ if(typeof C.registerPlugin==='function') p=C.registerPlugin('SvitanokAlarm'); }catch(e){}
-    if(!p) p=(C.Plugins||{}).SvitanokAlarm;
-    if(!p){ this.err='плагін SvitanokAlarm не зареєстровано'; return; }
+    if(!p){ try{ p=(C.Plugins||{}).SvitanokAlarm; }catch(e){} }
+    if(!p){ this.err='плагін не зареєстровано'; return; }
     this.plug=p;
 
     // справжня перевірка: чи відповідає нативна сторона
     try{ await p.ensurePermissions(); }
-    catch(e){ this.err='немає відповіді: '+(e&&e.message||e); return; }
+    catch(e){ this.err='нема відповіді: '+(e&&e.message||e); return; }
 
     this.on=true; this.err='';
     await this.status();
@@ -1708,7 +1711,11 @@ function renderChecks(){
     $(idIv).textContent=ok?'✓':'!';
     $(idIv).style.color=ok?'var(--accent)':'#E0705F';
   };
-  mark(Native.on,'#stBridge','#ivBridge','увімкнено',Native.err||'вимкнено');
+  $('#stBridge').textContent = Native.on
+    ? ('платформа: '+Native.plat)
+    : ('платформа: '+Native.plat+' · '+(Native.err||'вимкнено'));
+  $('#ivBridge').textContent = Native.on?'✓':'!';
+  $('#ivBridge').style.color = Native.on?'var(--accent)':'#E0705F';
   const c=Native.count;
   $('#stCount').textContent = !Native.on ? 'нативний шар вимкнено'
     : (c===null?'не вдалося':(c===0?'жодного активного будильника':c+' шт'));

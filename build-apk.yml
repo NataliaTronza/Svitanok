@@ -1,0 +1,76 @@
+name: Зібрати APK
+
+on:
+  workflow_dispatch:        # запуск кнопкою у вкладці Actions
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'index.html'
+      - 'android-src/**'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Забрати код
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Погодити ліцензії Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Зібрати веб-частину
+        run: |
+          rm -rf web && mkdir web
+          cp index.html manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png web/
+
+      - name: Залежності
+        run: npm install
+
+      - name: Створити android-проєкт
+        run: npx cap add android
+
+      - name: Підкласти нативні файли
+        run: |
+          PKG=android/app/src/main/java/com/feenko/svitanok
+          RES=android/app/src/main/res
+          mkdir -p "$PKG" "$RES/values" "$RES/drawable" "$RES/mipmap-anydpi-v26"
+          cp android-src/*.java "$PKG/"
+          cp android-src/AndroidManifest.xml android/app/src/main/
+          cp android-src/strings.xml "$RES/values/"
+          cp android-src/ic_launcher.xml "$RES/mipmap-anydpi-v26/ic_launcher.xml"
+          cp android-src/ic_launcher.xml "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
+          cp android-src/ic_launcher_background.png "$RES/drawable/"
+          cp android-src/ic_launcher_foreground.png "$RES/drawable/"
+          cp android-src/ic_stat_alarm.png "$RES/drawable/"
+          sed -i -E 's/minSdkVersion *= *[0-9]+/minSdkVersion = 26/' android/variables.gradle || true
+
+      - name: Синхронізувати
+        run: npx cap sync android
+
+      - name: Зібрати APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleDebug --no-daemon
+
+      - name: Перейменувати
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Svitanok.apk
+
+      - name: Віддати файл
+        uses: actions/upload-artifact@v4
+        with:
+          name: Svitanok-APK
+          path: Svitanok.apk
+          retention-days: 30
