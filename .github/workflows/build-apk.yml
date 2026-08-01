@@ -41,12 +41,12 @@ jobs:
 
       - name: Створити android-проєкт
         run: npx cap add android
-
       - name: Підкласти нативні файли
         run: |
           PKG=android/app/src/main/java/com/feenko/svitanok
           RES=android/app/src/main/res
           mkdir -p "$PKG" "$RES/values" "$RES/drawable" "$RES/mipmap-anydpi-v26"
+          rm -f "$RES"/values/ic_launcher_background.xml "$RES"/drawable/ic_launcher_background.xml "$RES"/drawable*/ic_launcher_foreground.xml "$RES"/mipmap-*/ic_launcher.png "$RES"/mipmap-*/ic_launcher_round.png "$RES"/mipmap-*/ic_launcher_foreground.png
           cp android-src/*.java "$PKG/"
           cp android-src/AndroidManifest.xml android/app/src/main/
           cp android-src/strings.xml "$RES/values/"
