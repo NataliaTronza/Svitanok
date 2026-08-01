@@ -51,7 +51,8 @@ public class MainActivity extends BridgeActivity {
     private void applyAlarmWindowFlags(Intent intent) {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        boolean isAlarm = intent != null && intent.hasExtra("alarmId");
+        boolean isAlarm = (intent != null && intent.hasExtra("alarmId"))
+                || AlarmPlugin.prefs(this).getString(AlarmPlugin.K_PEND, null) != null;
         if (!isAlarm) return;
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {

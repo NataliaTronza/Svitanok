@@ -736,6 +736,10 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
         <div class="rl"><b>Сигнал на весь екран</b><span id="stFsi">перевіряю…</span></div>
         <div class="rv" id="ivFsi">›</div>
       </div>
+      <div class="row" id="rowOverlay">
+        <div class="rl"><b>Показ поверх застосунків</b><span id="stOverlay">перевіряю…</span></div>
+        <div class="rv" id="ivOverlay">›</div>
+      </div>
       <div class="row" id="rowExact">
         <div class="rl"><b>Точні будильники</b><span id="stExact">перевіряю…</span></div>
         <div class="rv" id="ivExact">›</div>
@@ -744,6 +748,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
         <div class="rl"><b>Робота у фоні</b><span>зняти обмеження батареї</span></div>
         <div class="rv">›</div>
       </div>
+      <button class="btn wide" id="btnTest" style="margin-top:4px">Перевірити: сигнал через 15 с</button>
+      <p class="note">Натисни, одразу вимкни екран і поклади телефон. Сигнал має піднятися сам.</p>
     </div>
     <p class="note" id="modeNote">
       У браузері будильник спрацює лише коли вкладка відкрита — це обмеження браузера.
@@ -1075,7 +1081,7 @@ function stopPreview(){clearTimeout(previewTO);stopSound();previewId=null;}
 
 /* ===================== ANDROID: НАТИВНИЙ БУДИЛЬНИК ===================== */
 const Native={
-  on:false, plug:null, exact:true, notif:true, fsi:true,
+  on:false, plug:null, exact:true, notif:true, fsi:true, overlay:true,
   async init(){
     const C=window.Capacitor;
     if(!C||typeof C.isNativePlatform!=='function'||!C.isNativePlatform())return;
@@ -1101,6 +1107,7 @@ const Native={
         this.exact=r.exact!==false;
         this.notif=r.notifications!==false;
         this.fsi=r.fullScreen!==false;
+        this.overlay=r.overlay!==false;
       }
     }catch(e){}
   },
@@ -1122,10 +1129,17 @@ const Native={
   openExact(){ if(this.on&&this.plug.openExactAlarmSettings)this.plug.openExactAlarmSettings(); },
   openBattery(){ if(this.on&&this.plug.openBatterySettings)this.plug.openBatterySettings(); },
   openNotif(){ if(this.on&&this.plug.openNotificationSettings)this.plug.openNotificationSettings(); },
-  openFsi(){ if(this.on&&this.plug.openFullScreenSettings)this.plug.openFullScreenSettings(); }
+  openFsi(){ if(this.on&&this.plug.openFullScreenSettings)this.plug.openFullScreenSettings(); },
+  openOverlay(){ if(this.on&&this.plug.openOverlaySettings)this.plug.openOverlaySettings(); },
+  test(){ if(this.on&&this.plug.scheduleTest)this.plug.scheduleTest({seconds:15}); }
 };
 function fireById(id){
   if(!id||ringing)return;
+  if(id==='__test'){
+    startRing({_test:true,label:'Перевірка сигналу',soundId:S.settings.defSound,
+               volume:85,duration:30,snooze:0,vibrate:true,fade:false});
+    Native.clear();return;
+  }
   const a=S.alarms.find(x=>x.id===id);
   if(a){startRing(a);Native.clear();}
   else Native.clear();
@@ -1229,7 +1243,7 @@ function startRing(a){
     ringCountTO=setInterval(()=>{left--;if(left>=0)$('#ringMeta').textContent='вимкнеться через '+left+' с';},1000);
     ringTO=setTimeout(()=>stopRing(true),dur*1000);
   } else $('#ringMeta').textContent='дзвонитиме, поки не вимкнете';
-  if(!a._timer){
+  if(!a._timer&&!a._test){
     if(a.type==='once'){a.enabled=false;a.next=null;}
     else a.next=computeNext(a,a.next+1000);
     a._snoozed=false; save(); renderAll();
@@ -1673,11 +1687,19 @@ function renderChecks(){
   };
   mark(Native.notif,'#stNotif','#ivNotif','дозволено','вимкнено — торкніться');
   mark(Native.fsi,'#stFsi','#ivFsi','дозволено','потрібен дозвіл — торкніться');
+  mark(Native.overlay,'#stOverlay','#ivOverlay','дозволено','потрібен дозвіл — торкніться');
   mark(Native.exact,'#stExact','#ivExact','дозволено','потрібен дозвіл — торкніться');
 }
 $('#rowNotif').onclick=()=>Native.openNotif();
 $('#rowFsi').onclick=()=>Native.openFsi();
+$('#rowOverlay').onclick=()=>Native.openOverlay();
 $('#rowExact').onclick=()=>Native.openExact();
+$('#btnTest').onclick=()=>{
+  Audio_.ensure();
+  Native.test();
+  closeSheet('#sheetSet');
+  toast('Вимкни екран — сигнал за 15 секунд');
+};
 $('#rowBattery').onclick=()=>Native.openBattery();
 $('#setSec').onclick=()=>{S.settings.showSec=!S.settings.showSec;$('#setSec').classList.toggle('on',S.settings.showSec);save();};
 $$('#setDur button').forEach(b=>b.onclick=()=>{S.settings.defDur=+b.dataset.dur;syncSeg('#setDur','dur',S.settings.defDur);save();});

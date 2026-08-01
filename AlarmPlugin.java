@@ -123,10 +123,14 @@ public class AlarmPlugin extends Plugin {
         boolean fsi   = true;
         if (Build.VERSION.SDK_INT >= 34 && nm != null) fsi = nm.canUseFullScreenIntent();
 
+        boolean overlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || Settings.canDrawOverlays(ctx);
+
         JSObject ret = new JSObject();
         ret.put("exact", canScheduleExact(ctx));
         ret.put("notifications", notif);
         ret.put("fullScreen", fsi);
+        ret.put("overlay", overlay);
         call.resolve(ret);
     }
 
@@ -142,6 +146,27 @@ public class AlarmPlugin extends Plugin {
             openNotificationSettings(call);
             return;
         }
+        call.resolve();
+    }
+
+    /** «Показ поверх інших застосунків» — резервний шлях запуску екрана. */
+    @PluginMethod
+    public void openOverlaySettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+        }
+        call.resolve();
+    }
+
+    /** Тестовий сигнал через N секунд — щоб перевірити з вимкненим екраном. */
+    @PluginMethod
+    public void scheduleTest(PluginCall call) {
+        int secs = call.getInt("seconds", 15);
+        long at = System.currentTimeMillis() + secs * 1000L;
+        schedule(getContext(), "__test", at, "Перевірка сигналу");
         call.resolve();
     }
 
