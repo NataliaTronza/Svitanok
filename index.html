@@ -726,29 +726,37 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
         <button data-dur="0">Поки не вимкну</button>
       </div>
     </div>
-    <div class="hidden" id="nativeChecks">
+    <div id="nativeChecks">
       <label style="display:block;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:18px 0 9px">Готовність до сигналу</label>
-      <div class="row" id="rowNotif">
+      <div class="row">
+        <div class="rl"><b>Нативний режим</b><span id="stBridge">перевіряю…</span></div>
+        <div class="rv" id="ivBridge">…</div>
+      </div>
+      <div class="row" id="rowCount">
+        <div class="rl"><b>Заплановано в системі</b><span id="stCount">—</span></div>
+        <div class="rv" id="ivCount">…</div>
+      </div>
+      <div class="permrow row" id="rowNotif">
         <div class="rl"><b>Сповіщення</b><span id="stNotif">перевіряю…</span></div>
         <div class="rv" id="ivNotif">›</div>
       </div>
-      <div class="row" id="rowFsi">
+      <div class="permrow row" id="rowFsi">
         <div class="rl"><b>Сигнал на весь екран</b><span id="stFsi">перевіряю…</span></div>
         <div class="rv" id="ivFsi">›</div>
       </div>
-      <div class="row" id="rowOverlay">
+      <div class="permrow row" id="rowOverlay">
         <div class="rl"><b>Показ поверх застосунків</b><span id="stOverlay">перевіряю…</span></div>
         <div class="rv" id="ivOverlay">›</div>
       </div>
-      <div class="row" id="rowExact">
+      <div class="permrow row" id="rowExact">
         <div class="rl"><b>Точні будильники</b><span id="stExact">перевіряю…</span></div>
         <div class="rv" id="ivExact">›</div>
       </div>
-      <div class="row" id="rowBattery">
+      <div class="permrow row" id="rowBattery">
         <div class="rl"><b>Робота у фоні</b><span>зняти обмеження батареї</span></div>
         <div class="rv">›</div>
       </div>
-      <button class="btn wide" id="btnTest" style="margin-top:4px">Перевірити: сигнал через 15 с</button>
+      <button class="permrow btn wide" id="btnTest" style="margin-top:4px">Перевірити: сигнал через 15 с</button>
       <p class="note">Натисни, одразу вимкни екран і поклади телефон. Сигнал має піднятися сам.</p>
     </div>
     <p class="note" id="modeNote">
@@ -1082,12 +1090,23 @@ function stopPreview(){clearTimeout(previewTO);stopSound();previewId=null;}
 /* ===================== ANDROID: НАТИВНИЙ БУДИЛЬНИК ===================== */
 const Native={
   on:false, plug:null, exact:true, notif:true, fsi:true, overlay:true,
+  count:null, err:'браузер — нативний шар відсутній',
   async init(){
     const C=window.Capacitor;
     if(!C||typeof C.isNativePlatform!=='function'||!C.isNativePlatform())return;
-    this.plug=(C.Plugins||{}).SvitanokAlarm;
-    if(!this.plug)return;
-    this.on=true;
+
+    // два способи дістати плагін: сучасний і застарілий
+    let p=null;
+    try{ if(typeof C.registerPlugin==='function') p=C.registerPlugin('SvitanokAlarm'); }catch(e){}
+    if(!p) p=(C.Plugins||{}).SvitanokAlarm;
+    if(!p){ this.err='плагін SvitanokAlarm не зареєстровано'; return; }
+    this.plug=p;
+
+    // справжня перевірка: чи відповідає нативна сторона
+    try{ await p.ensurePermissions(); }
+    catch(e){ this.err='немає відповіді: '+(e&&e.message||e); return; }
+
+    this.on=true; this.err='';
     await this.status();
     try{this.plug.addListener('alarmFired',d=>fireById(d&&d.id));}catch(e){}
     document.addEventListener('visibilitychange',()=>{
@@ -1116,7 +1135,10 @@ const Native={
     const now=Date.now();
     const list=S.alarms.filter(a=>a.enabled&&a.next&&a.next>now)
       .map(a=>({id:a.id,at:a.next,label:a.label||'Будильник'}));
-    try{await this.plug.scheduleAll({alarms:list});}catch(e){}
+    try{
+      const r=await this.plug.scheduleAll({alarms:list});
+      this.count=r&&typeof r.count==='number'?r.count:list.length;
+    }catch(e){ this.count=null; this.err='збій планування: '+(e&&e.message||e); }
   },
   async checkPending(){
     if(!this.on)return;
@@ -1658,9 +1680,10 @@ $('#btnSettings').onclick=()=>{
   $('#setLow').classList.toggle('on',S.settings.lowfx);
   syncSeg('#setDur','dur',S.settings.defDur);
   applyTheme();
-  $('#nativeChecks').classList.toggle('hidden',!Native.on);
+  renderChecks();
   if(Native.on){
     Native.status().then(renderChecks);
+    Native.sync().then(renderChecks);
     $('#modeNote').textContent='Будильник працює у фоні через системний планувальник — застосунок можна закривати.';
   }
   $('#storeNote').textContent=Store.mode==='cloud'
@@ -1685,6 +1708,14 @@ function renderChecks(){
     $(idIv).textContent=ok?'✓':'!';
     $(idIv).style.color=ok?'var(--accent)':'#E0705F';
   };
+  mark(Native.on,'#stBridge','#ivBridge','увімкнено',Native.err||'вимкнено');
+  const c=Native.count;
+  $('#stCount').textContent = !Native.on ? 'нативний шар вимкнено'
+    : (c===null?'не вдалося':(c===0?'жодного активного будильника':c+' шт'));
+  $('#ivCount').textContent = (Native.on&&c>0)?'✓':(Native.on&&c===0?'—':'!');
+  $('#ivCount').style.color = (Native.on&&c>0)?'var(--accent)':'var(--muted)';
+  $$('.permrow').forEach(el=>el.classList.toggle('hidden',!Native.on));
+  if(!Native.on) return;
   mark(Native.notif,'#stNotif','#ivNotif','дозволено','вимкнено — торкніться');
   mark(Native.fsi,'#stFsi','#ivFsi','дозволено','потрібен дозвіл — торкніться');
   mark(Native.overlay,'#stOverlay','#ivOverlay','дозволено','потрібен дозвіл — торкніться');
