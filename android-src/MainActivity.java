@@ -1,6 +1,8 @@
 package com.feenko.svitanok;
 
 import android.Manifest;
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -49,11 +51,20 @@ public class MainActivity extends BridgeActivity {
      * а будильник малюється над ним.
      */
     private void applyAlarmWindowFlags(Intent intent) {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Старий intent зі списку недавніх НЕ рахується: Android віддає його повторно,
+        // і без цієї перевірки екран знову тримався б увімкненим без жодного будильника.
+        boolean fromHistory = intent != null
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        boolean isAlarm = !fromHistory
+                && ((intent != null && intent.hasExtra("alarmId"))
+                    || AlarmPlugin.prefs(this).getString(AlarmPlugin.K_PEND, null) != null);
+        if (!isAlarm) {
+            clearAlarmFlags();
+            return;
+        }
 
-        boolean isAlarm = (intent != null && intent.hasExtra("alarmId"))
-                || AlarmPlugin.prefs(this).getString(AlarmPlugin.K_PEND, null) != null;
-        if (!isAlarm) return;
+        // не гасити екран — ЛИШЕ поки дзвонить; знімається в releaseAlarmWindow()
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
@@ -63,5 +74,30 @@ public class MainActivity extends BridgeActivity {
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                             | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         }
+    }
+
+    /** Знімає всі «будильникові» прапорці вікна — телефон знову може спати. */
+    private void clearAlarmFlags() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(false);
+            setTurnScreenOn(false);
+        } else {
+            getWindow().clearFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                            | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        }
+    }
+
+    /**
+     * Сигнал вимкнено або відкладено: віддаємо екран системі.
+     * Якщо телефон заблокований — ховаємо застосунок, і лишається звичайний
+     * екран блокування, який сам згасне за своїм таймаутом.
+     */
+    public void releaseAlarmWindow() {
+        clearAlarmFlags();
+        if (getIntent() != null) getIntent().removeExtra("alarmId");
+        KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        if (km != null && km.isKeyguardLocked()) moveTaskToBack(true);
     }
 }

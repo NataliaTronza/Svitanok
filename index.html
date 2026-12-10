@@ -876,7 +876,7 @@ function applyTheme(){
 const Audio_={ctx:null,noise:null,
   ensure(){
     if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;this.ctx=new AC();}
-    if(this.ctx.state==='suspended')this.ctx.resume();
+    if(this.ctx.state!=='closed'){try{this.ctx.resume()}catch(e){}}
     return this.ctx;
   },
   noiseBuf(){
@@ -1060,7 +1060,7 @@ async function customBuffer(id){
   try{bufCache[id]=await c.decodeAudioData(arr.buffer);return bufCache[id];}catch(e){return null;}
 }
 async function playSound(id,{vol=.8,fade=false,fadeTime=18}={}){
-  stopSound();
+  stopSound(true);
   const c=Audio_.ensure(); if(!c)return;
   const master=c.createGain(); master.connect(c.destination);
   const target=Math.max(.0001,vol);
@@ -1075,7 +1075,9 @@ async function playSound(id,{vol=.8,fade=false,fadeTime=18}={}){
   const src=c.createBufferSource();src.buffer=buf;src.loop=true;src.connect(master);src.start();
   player={stop(){try{src.stop()}catch(e){}try{master.disconnect()}catch(e){}}};
 }
-function stopSound(){if(player){try{player.stop()}catch(e){}player=null;}}
+function stopSound(keep){if(player){try{player.stop()}catch(e){}player=null;}
+  // тиша теж «грає»: без suspend аудіопотік лишається відкритим і не дає телефону спати
+  if(!keep&&Audio_.ctx&&Audio_.ctx.state==='running'){try{Audio_.ctx.suspend()}catch(e){}}}
 
 let previewTO=null,previewId=null;
 async function preview(id){
@@ -1150,6 +1152,10 @@ const Native={
   async clear(){
     if(!this.on)return;
     try{await this.plug.clearPending();}catch(e){}
+  },
+  async done(){
+    if(!this.on||!this.plug.releaseWindow)return;
+    try{await this.plug.releaseWindow();}catch(e){}
   },
   openExact(){ if(this.on&&this.plug.openExactAlarmSettings)this.plug.openExactAlarmSettings(); },
   openBattery(){ if(this.on&&this.plug.openBatterySettings)this.plug.openBatterySettings(); },
@@ -1279,7 +1285,7 @@ function stopRing(auto){
   if(navigator.vibrate){try{navigator.vibrate(0)}catch(e){}}
   $('#ring').classList.remove('on');
   const was=ringing;ringing=null;
-  Native.clear();
+  Native.clear();Native.done();
   if(was&&was._timer)resetTimer();
   if(auto)toast('Сигнал завершено');
   renderAll();
@@ -1290,7 +1296,7 @@ function snoozeRing(){
   clearTimeout(ringTO);clearInterval(ringCountTO);stopSound();
   if(navigator.vibrate){try{navigator.vibrate(0)}catch(e){}}
   $('#ring').classList.remove('on');ringing=null;
-  Native.clear();
+  Native.clear();Native.done();
   a.enabled=true;a._snoozed=true;a.next=Date.now()+mins*60000;
   save();renderAll();toast('Відкладено на '+mins+' хв');
 }

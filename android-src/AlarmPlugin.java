@@ -112,6 +112,16 @@ public class AlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Веб викликає, коли сигнал вимкнули або відклали. */
+    @PluginMethod
+    public void releaseWindow(PluginCall call) {
+        final android.app.Activity act = getActivity();
+        if (act instanceof MainActivity) {
+            act.runOnUiThread(() -> ((MainActivity) act).releaseAlarmWindow());
+        }
+        call.resolve();
+    }
+
     /** Повний стан усіх дозволів, від яких залежить повноекранний сигнал. */
     @PluginMethod
     public void ensurePermissions(PluginCall call) {
