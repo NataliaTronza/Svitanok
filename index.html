@@ -1252,6 +1252,7 @@ function checkAlarms(now){
 
 /* ===================== ДЗВІНОК ===================== */
 let ringing=null,ringTO=null,ringCountTO=null,wakeLock=null;
+const RING_CAP=300; // сек: максимум для «Поки не вимкну», потім сигнал вимикається сам
 function startRing(a){
   ringing=a; stopPreview();
   const dur=a.duration==null?30:a.duration;
@@ -1273,7 +1274,11 @@ function startRing(a){
     $('#ringMeta').textContent='вимкнеться через '+left+' с';
     ringCountTO=setInterval(()=>{left--;if(left>=0)$('#ringMeta').textContent='вимкнеться через '+left+' с';},1000);
     ringTO=setTimeout(()=>stopRing(true),dur*1000);
-  } else $('#ringMeta').textContent='дзвонитиме, поки не вимкнете';
+  } else {
+    // «Поки не вимкну»: запобіжник, якщо поруч нікого немає
+    $('#ringMeta').textContent='дзвонитиме, поки не вимкнете (до 5 хв)';
+    ringTO=setTimeout(()=>stopRing(true),RING_CAP*1000);
+  }
   if(!a._timer&&!a._test){
     if(a.type==='once'){a.enabled=false;a.next=null;}
     else a.next=computeNext(a,a.next+1000);
