@@ -6,8 +6,13 @@ on:
     branches: [ main, master ]
     paths:
       - 'index.html'
+      - 'fonts/**'
+      - 'mascot*.png'
       - 'android-src/**'
       - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write   # щоб викладати APK у реліз
 
 jobs:
   build:
@@ -35,6 +40,9 @@ jobs:
         run: |
           rm -rf web && mkdir web
           cp index.html manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png web/
+          cp -r fonts web/
+          # свій маскот: mascot.png, mascot-sleep.png, mascot-ring.png (якщо є)
+          cp mascot*.png web/ 2>/dev/null || true
 
       - name: Залежності
         run: npm install
@@ -60,6 +68,28 @@ jobs:
       - name: Синхронізувати
         run: npx cap sync android
 
+      # Номер версії росте з кожною збіркою — Android бачить її як оновлення
+      - name: Номер версії
+        run: |
+          sed -i -E "s/versionCode [0-9]+/versionCode ${GITHUB_RUN_NUMBER}/; s/versionName \"[^\"]*\"/versionName \"1.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+
+      # Постійний ключ: тоді нова версія ставиться поверх старої,
+      # без видалення — будильники й дозволи зберігаються.
+      # Ключ лежить у Settings → Secrets and variables → Actions → SVITANOK_KEYSTORE
+      - name: Постійний ключ підпису
+        env:
+          KEYSTORE_B64: ${{ secrets.SVITANOK_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            for d in "$HOME/.android" ${ANDROID_USER_HOME:+"$ANDROID_USER_HOME"}; do
+              mkdir -p "$d" && echo "$KEYSTORE_B64" | base64 -d > "$d/debug.keystore"
+            done
+            echo "Постійний ключ підкладено"
+          else
+            echo "::warning::Секрет SVITANOK_KEYSTORE не знайдено. APK підписано тимчасовим ключем: перед встановленням треба видалити стару версію."
+          fi
+
       - name: Зібрати APK
         run: |
           chmod +x android/gradlew
@@ -68,9 +98,27 @@ jobs:
       - name: Перейменувати
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Svitanok.apk
 
+      - name: Показати відбиток підпису
+        run: |
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$AS" verify --print-certs Svitanok.apk | grep -i 'SHA-256' || true
+
       - name: Віддати файл
         uses: actions/upload-artifact@v4
         with:
           name: Svitanok-APK
           path: Svitanok.apk
           retention-days: 30
+
+      # Постійне посилання для телефона, без zip і без входу в GitHub:
+      # https://github.com/NataliaTronza/Svitanok/releases/latest/download/Svitanok.apk
+      - name: Викласти в реліз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk Svitanok.apk \
+            --target "$GITHUB_SHA" \
+            --title "Svitanok — остання збірка" \
+            --notes "Зібрано $(TZ=Europe/Kyiv date '+%d.%m.%Y %H:%M') з коміту ${GITHUB_SHA::7}" \
+            --latest

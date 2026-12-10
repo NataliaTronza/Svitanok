@@ -112,6 +112,66 @@ public class AlarmPlugin extends Plugin {
         call.resolve();
     }
 
+    // ------------------------------------------------ звук через канал «Будильник»
+
+    /** Чи вже лежить підготовлений файл звуку. */
+    @PluginMethod
+    public void hasSound(PluginCall call) {
+        String key = call.getString("key");
+        JSObject ret = new JSObject();
+        ret.put("ok", key != null && AlarmSound.has(getContext(), key));
+        call.resolve(ret);
+    }
+
+    /** Зберігає звук (base64) у файл застосунку. */
+    @PluginMethod
+    public void saveSound(PluginCall call) {
+        String key = call.getString("key");
+        String data = call.getString("data");
+        if (key == null || data == null) { call.reject("key/data"); return; }
+        try {
+            AlarmSound.save(getContext(), key, data);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("save: " + e.getMessage());
+        }
+    }
+
+    /** Прибирає файли звуків, які вже ніде не використовуються. */
+    @PluginMethod
+    public void pruneSounds(PluginCall call) {
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        JSArray arr = call.getArray("keep");
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                try { keep.add(AlarmSound.file(getContext(), arr.getString(i)).getName()); }
+                catch (Exception ignored) { }
+            }
+        }
+        AlarmSound.prune(getContext(), keep);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void playAlarm(PluginCall call) {
+        String key = call.getString("key");
+        if (key == null) { call.reject("key"); return; }
+        int volume = call.getInt("volume", 80);
+        double fade = call.getDouble("fade", 0.0);
+        int cap = call.getInt("cap", 0);
+        AlarmSound.play(getContext(), key, volume, fade, cap, ok -> {
+            JSObject ret = new JSObject();
+            ret.put("ok", ok);
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void stopAlarm(PluginCall call) {
+        AlarmSound.stop(getContext());
+        call.resolve();
+    }
+
     /** Веб викликає, коли сигнал вимкнули або відклали. */
     @PluginMethod
     public void releaseWindow(PluginCall call) {

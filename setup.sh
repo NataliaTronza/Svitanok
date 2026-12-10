@@ -7,6 +7,8 @@ RES="android/app/src/main/res"
 echo -e "\n[1/5] Готую веб-частину..."
 rm -rf web && mkdir web
 cp index.html manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png web/
+cp -r fonts web/
+cp mascot*.png web/ 2>/dev/null || true
 
 echo "[2/5] Ставлю залежності..."
 [ -d node_modules ] || npm install
