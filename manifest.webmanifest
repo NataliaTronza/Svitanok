@@ -5,8 +5,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#232B63",
-  "theme_color": "#232B63",
+  "background_color": "#2B2350",
+  "theme_color": "#FADFD0",
   "lang": "uk",
   "description": "Гнучкий будильник, таймер і секундомір",
   "icons": [

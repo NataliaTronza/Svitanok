@@ -7,7 +7,7 @@ on:
     paths:
       - 'index.html'
       - 'fonts/**'
-      - 'mascot*.png'
+      - 'mascot/**'
       - 'android-src/**'
       - '.github/workflows/build-apk.yml'
 
@@ -41,8 +41,7 @@ jobs:
           rm -rf web && mkdir web
           cp index.html manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png web/
           cp -r fonts web/
-          # свій маскот: mascot.png, mascot-sleep.png, mascot-ring.png (якщо є)
-          cp mascot*.png web/ 2>/dev/null || true
+          cp -r mascot web/
 
       - name: Залежності
         run: npm install
