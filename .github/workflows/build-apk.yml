@@ -81,9 +81,25 @@ jobs:
           KEYSTORE_B64: ${{ secrets.SVITANOK_KEYSTORE }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            for d in "$HOME/.android" ${ANDROID_USER_HOME:+"$ANDROID_USER_HOME"}; do
-              mkdir -p "$d" && echo "$KEYSTORE_B64" | base64 -d > "$d/debug.keystore"
-            done
+            echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > android/app/svitanok.keystore
+            keytool -list -keystore android/app/svitanok.keystore -storepass android | grep -i androiddebugkey
+            cat >> android/app/build.gradle <<'GRADLE'
+
+          // постійний ключ підпису (секрет SVITANOK_KEYSTORE)
+          android {
+              signingConfigs {
+                  svitanok {
+                      storeFile file('svitanok.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.svitanok }
+              }
+          }
+          GRADLE
             echo "Постійний ключ підкладено"
           else
             echo "::warning::Секрет SVITANOK_KEYSTORE не знайдено. APK підписано тимчасовим ключем: перед встановленням треба видалити стару версію."
@@ -97,10 +113,17 @@ jobs:
       - name: Перейменувати
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Svitanok.apk
 
-      - name: Показати відбиток підпису
+      # Якщо ключ є, APK мусить бути підписаний саме ним — інакше збірка зупиняється
+      - name: Перевірити підпис
         run: |
           AS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          "$AS" verify --print-certs Svitanok.apk | grep -i 'SHA-256' || true
+          APK=$("$AS" verify --print-certs Svitanok.apk | grep -m1 -i 'certificate SHA-256 digest' | awk '{print $NF}')
+          echo "Підпис APK:      $APK"
+          if [ -f android/app/svitanok.keystore ]; then
+            KEY=$(keytool -list -v -keystore android/app/svitanok.keystore -storepass android | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            echo "Постійний ключ:  $KEY"
+            [ "$APK" = "$KEY" ] || { echo "::error::APK підписано не постійним ключем"; exit 1; }
+          fi
 
       - name: Віддати файл
         uses: actions/upload-artifact@v4
