@@ -527,7 +527,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
 /* ---------- грибочок у шапці ---------- */
 .hero{overflow:visible}
 .hero-clip{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
-.hero .hero-mush{position:absolute;z-index:4;right:0;bottom:-2px;height:118px}
+.hero .hero-mush{position:absolute;z-index:4;right:-6px;bottom:-2px;height:134px}
 .next{max-width:calc(100% - 118px);border-radius:16px;padding:8px 14px 9px 12px}
 .next #nextTxt{display:flex;flex-direction:column;line-height:1.25}
 .next #nextTxt b{font-size:15px}
@@ -611,13 +611,28 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
   animation:orbwave 1.6s ease-out infinite;pointer-events:none}
 @keyframes orbfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @keyframes orbwave{0%{transform:scale(.92);opacity:.8}100%{transform:scale(1.25);opacity:0}}
-.ring-mush{width:88%;margin-bottom:5%}
+.ring-mush{width:98%;margin-bottom:4%}
 @media (max-height:640px){.ring-orb{width:min(160px,42vw)}}
 
 /* ---------- грибочок ---------- */
-.mush{position:relative;touch-action:manipulation;cursor:pointer;-webkit-user-select:none;user-select:none}
+/* ---------- репліки грибочка ---------- */
+.say{position:absolute;z-index:6;right:128px;bottom:36px;max-width:min(66%,250px);padding:10px 14px 11px;
+  border-radius:18px 18px 6px 18px;background:rgba(255,255,255,.8);color:var(--text);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 28px var(--shadow),inset 0 -10px 18px -14px var(--bglow);
+  font-size:14px;line-height:1.38;font-weight:500;text-wrap:pretty;
+  opacity:0;transform:translateY(8px) scale(.9);transform-origin:100% 100%;pointer-events:none;
+  transition:opacity .3s,transform .38s cubic-bezier(.2,1.35,.4,1)}
+.say.on{opacity:1;transform:none;pointer-events:auto}
+.say::after{content:'';position:absolute;right:-7px;bottom:9px;width:14px;height:14px;background:inherit;
+  clip-path:polygon(0 0,0 100%,100% 100%)}
+:root[data-theme=night] .say{background:rgba(46,38,92,.86);border-color:rgba(255,255,255,.16)}
+
+.mush{position:relative;pointer-events:none;-webkit-user-select:none;user-select:none}
+.mush-hit{position:absolute;pointer-events:auto;touch-action:none;cursor:grab;border-radius:46% 46% 32% 32%}
+.mush.m-drag .mush-hit{cursor:grabbing}
 .mush canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.mush-fb{position:absolute;background-repeat:no-repeat;transform-origin:50% 95%;animation:mfb 3.4s ease-in-out infinite}
+.mush-fb{position:absolute;background-repeat:no-repeat}
 @keyframes mfb{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,.98)}}
 .md{position:absolute;background-repeat:no-repeat;opacity:0;pointer-events:none;will-change:transform,opacity}
 .mush.waving[data-pose=idle] .md[data-pose=idle]{animation:mwave .42s ease-in-out infinite alternate}
@@ -653,6 +668,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
     <div class="glass hero">
       <div class="hero-clip"><div class="orb"></div></div>
       <div class="hero-mush" id="heroMush" aria-label="Грибочок"></div>
+      <div class="say" id="say" role="status" aria-live="polite"><span id="sayTxt"></span></div>
       <div class="hrow">
         <div>
           <div class="clock"><span id="ct">00:00</span><span class="sec" id="cs">00</span></div>
@@ -1586,6 +1602,7 @@ function stopRing(auto){
   if(auto)toast('Сигнал завершено');
   renderAll();
   if(heroMush&&!auto)heroMush.reactWith('love',3.2);   // «доброго ранку» — сердечка
+  if(!auto)setTimeout(()=>Say.greetIfMorning(),400);
 }
 function snoozeRing(){
   const a=ringing;if(!a)return;
@@ -1608,43 +1625,57 @@ function notify(a){
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 /* ===================== ГРИБОЧОК =====================
    Желейний маскот: картинка натягнута на сітку і гнеться у WebGL.
-   Ноги стоять на місці, тіло дихає, шапка гойдається з запізненням,
-   ручки згинаються як гумові. Прикраси (zzz, !!, іскорки, сердечка) — окремі шари.
+   Ноги стоять на місці, тіло дихає, шапка гойдається з запізненням.
+   Ручки біля щік — окремі шари: махають самі, щока лишається на місці.
+   Його можна потягнути пальцем — розтягується як желе і пружно відскакує.
+   Прикраси (zzz, !!, іскорки, сердечка) — окремі елементи.
    Пози: idle (махає), sleep (спить), ring (!!), happy (підморгує), love (сердечка). */
 const MUSH={
   src:'mascot/mush.webp',
-  atlas:[1600,751], cell:[400,320], anchor:[200,304], bodyH:264,
-  box:{l:44,t:70,r:44,b:10},                 // запас довкола клітинки: стрибки й нахили не обрізаються
+  atlas:[1600,749], cell:[400,320], anchor:[200,304], bodyH:264,
+  box:{l:72,t:110,r:72,b:14},                // запас довкола: стрибки, нахили й розтягування не обрізаються
+  soft:1.1, bounce:1.6,                      // желе: м'якість і пружність (підібрано в пробі)
   frames:{idle:[0,0],idle_blink:[400,0],sleep:[800,0],love:[1200,0],happy:[0,320],ring:[400,320],ring_blink:[800,320]},
+  // окремі ручки: місце в атласі, місце в клітинці, вісь обертання, бік (1 — праворуч, -1 — ліворуч)
+  sprites:{
+    idle:[{a:[1204,324,48,58],sub:[252,202,48,58],piv:[264,250],side:1}],
+    happy:[{a:[1256,324,60,77],sub:[246,172,60,77],piv:[258,238],side:1}],
+    ring:[{a:[1320,324,66,68],sub:[122,196,66,68],piv:[170,246],side:-1},{a:[1390,324,58,65],sub:[251,184,58,65],piv:[262,238],side:1}]
+  },
+  // ручки, що лишилися на тілі: гнуться м'яко (центр долоні, плече, радіус)
+  gauss:{
+    idle:{L:{c:[120,250],p:[140,246],r:26}},
+    happy:{L:{c:[150,238],p:[175,248],r:30}},
+    love:{R:{c:[290,220],p:[262,240],r:30},L:{c:[150,250],p:[170,250],r:30}},
+    sleep:{R:{c:[330,250],p:[300,262],r:30},L:{c:[130,272],p:[150,268],r:24}},
+    ring:{}
+  },
   decor:[
     {pose:'idle',a:[0,640,34,26],p:[13,161],k:'wave'},{pose:'idle',a:[38,640,33,27],p:[16,192],k:'wave'},
     {pose:'sleep',a:[75,640,42,44],p:[306,46],k:'z3'},{pose:'sleep',a:[121,640,38,39],p:[272,76],k:'z2'},{pose:'sleep',a:[163,640,29,31],p:[247,103],k:'z1'},
     {pose:'love',a:[196,640,53,47],p:[331,132],k:'heart1'},{pose:'love',a:[253,640,34,31],p:[315,177],k:'heart2'},
     {pose:'happy',a:[291,640,40,49],p:[23,69],k:'spark1'},{pose:'happy',a:[335,640,37,47],p:[307,152],k:'spark2'},{pose:'happy',a:[376,640,28,36],p:[85,242],k:'spark3'},
     {pose:'ring',a:[408,640,74,107],p:[317,88],k:'bang'}],
-  // ручки: центр долоні, плече (вісь обертання), радіус впливу — у пікселях клітинки
-  hands:{
-    idle:[{c:[284,224],p:[252,240],r:38},{c:[120,250],p:[140,246],r:26}],
-    happy:[{c:[280,202],p:[250,228],r:36},{c:[150,238],p:[175,248],r:30}],
-    ring:[{c:[282,208],p:[250,236],r:36},{c:[152,234],p:[180,250],r:34}],
-    love:[{c:[290,220],p:[262,240],r:30},{c:[150,250],p:[170,250],r:30}],
-    sleep:[{c:[330,250],p:[300,262],r:30},{c:[130,272],p:[150,268],r:24}]
-  },
   img:null, imgP:null,
   load(){ if(!this.imgP)this.imgP=new Promise((res,rej)=>{const i=new Image();i.onload=()=>{this.img=i;res(i)};i.onerror=rej;i.src=this.src;}); return this.imgP; }
 };
 
 const VS=`attribute vec2 aUV;
-uniform vec2 uCell,uAnchor,uBoxMin,uBoxSize;
-uniform float uBodyH,uSquash,uBend,uCap,uHop,uLean;
+uniform vec2 uCell,uAnchor,uBoxMin,uBoxSize,uGrab,uDrag;
+uniform vec4 uSub,uRig;
+uniform float uBodyH,uSquash,uBend,uCap,uHop,uLean,uGrabR;
 uniform vec4 uH1,uH2; uniform vec2 uP1,uP2;
 uniform vec4 uFA,uFB;
 varying vec2 vA,vB;
 vec2 rot(vec2 p,vec2 c,float a){vec2 d=p-c;float s=sin(a),k=cos(a);return c+vec2(k*d.x-s*d.y,s*d.x+k*d.y);}
 void main(){
-  vec2 px=aUV*uCell;
+  vec2 px=uSub.xy+aUV*uSub.zw;
+  if(uRig.w>0.5) px=rot(px,uRig.xy,uRig.z);                 // окрема ручка — тверде обертання
   float w1=exp(-dot(px-uH1.xy,px-uH1.xy)/(uH1.z*uH1.z)); px=rot(px,uP1,uH1.w*w1);
   float w2=exp(-dot(px-uH2.xy,px-uH2.xy)/(uH2.z*uH2.z)); px=rot(px,uP2,uH2.w*w2);
+  float h0=clamp((uAnchor.y-px.y)/uBodyH,0.0,1.25);
+  float wg=exp(-dot(px-uGrab,px-uGrab)/(uGrabR*uGrabR))*smoothstep(0.0,0.55,h0);
+  px+=uDrag*wg;                                              // желе під пальцем, ноги приклеєні
   vec2 p=px-uAnchor;
   float h=clamp(-p.y/uBodyH,0.0,1.25);
   p.y*=1.0-uSquash;
@@ -1660,15 +1691,14 @@ void main(){
   vA=uFA.xy+aUV*uFA.zw; vB=uFB.xy+aUV*uFB.zw;
 }`;
 const FS=`precision mediump float;
-uniform sampler2D uTex; uniform float uMix;
+uniform sampler2D uTex; uniform float uMix,uAlpha;
 varying vec2 vA,vB;
-void main(){gl_FragColor=mix(texture2D(uTex,vA),texture2D(uTex,vB),uMix);}`;
+void main(){gl_FragColor=mix(texture2D(uTex,vA),texture2D(uTex,vB),uMix)*uAlpha;}`;
 
 class Mush{
   constructor(host,{pose='idle'}={}){
     this.host=host; host.classList.add('mush'); host.innerHTML='';
     this.cv=document.createElement('canvas'); host.appendChild(this.cv);
-    this.decorEls=[];
     const B=MUSH.box,bw=MUSH.cell[0]+B.l+B.r,bh=MUSH.cell[1]+B.t+B.b; this.bw=bw;this.bh=bh;
     MUSH.decor.forEach(d=>{
       const e=document.createElement('i'); e.className='md md-'+d.k; e.dataset.pose=d.pose;
@@ -1676,19 +1706,21 @@ class Mush{
       Object.assign(e.style,{left:((d.p[0]+B.l)/bw*100)+'%',top:((d.p[1]+B.t)/bh*100)+'%',
         width:(w/bw*100)+'%',height:(h/bh*100)+'%',backgroundImage:`url(${MUSH.src})`,
         backgroundSize:`${AW/w*100}% ${AH/h*100}%`,backgroundPosition:`${ax/(AW-w)*100}% ${ay/(AH-h)*100}%`});
-      host.appendChild(e); this.decorEls.push(e);
+      host.appendChild(e);
     });
+    // за грибочка можна взятися лише над самим тілом — решта коробки пропускає дотики далі
+    this.hit=document.createElement('b'); this.hit.className='mush-hit';
+    Object.assign(this.hit.style,{left:((40+B.l)/bw*100)+'%',top:((24+B.t)/bh*100)+'%',width:(326/bw*100)+'%',height:(290/bh*100)+'%'});
+    host.appendChild(this.hit);
     host.style.aspectRatio=bw+'/'+bh;
-    // стан і «пружини»
-    this.pose=pose; this.prev=pose; this.mix=0; this.blink=0;
-    this.sq=0; this.sqV=0;        // пружина сплющення (поштовхи)
-    this.cap=0; this.capV=0;      // шапка, що запізнюється
-    this.hop=0; this.hopV=0;      // стрибок
+    this.pose=pose; this.prev=pose; this.base=pose; this.mix=0; this.blink=0;
+    this.sq=0; this.sqV=0; this.cap=0; this.capV=0; this.hop=0; this.hopV=0;
     this.lastBend=0; this.t=0; this.react=null; this.reactUntil=0;
     this.nextBlink=1.5+Math.random()*3; this.nextWave=2+Math.random()*3; this.waveT=-1; this.nextHop=8+Math.random()*8;
-    this.running=false; this.visible=true;
+    this.drag=false; this.gx=200; this.gy=150; this.sx=0; this.sy=0; this.dx=0; this.dy=0; this.vx=0; this.vy=0; this.R=100; this.moved=0;
+    this.running=false; this.visible=true; this.onTap=null;
     host.dataset.pose=pose;
-    host.addEventListener('pointerdown',e=>{e.stopPropagation();this.poke();});
+    this.bindDrag();
     this.ok=this.initGL();
     MUSH.load().then(img=>{this.upload(img);this.draw();}).catch(()=>{});
     if('IntersectionObserver' in window){
@@ -1705,15 +1737,15 @@ class Mush{
     const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));
     gl.linkProgram(pr); if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return false;
     gl.useProgram(pr); this.pr=pr;
-    const NX=30,NY=24,uv=[],idx=[];
+    const NX=34,NY=28,uv=[],idx=[];
     for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++)uv.push(i/NX,j/NY);
     for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const a=j*(NX+1)+i,b=a+1,c=a+NX+1,d=c+1;idx.push(a,b,c,b,d,c);}
     this.nIdx=idx.length;
-    const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uv),gl.STATIC_DRAW);
-    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(uv),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
     const loc=gl.getAttribLocation(pr,'aUV');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-    this.u={};['uCell','uAnchor','uBoxMin','uBoxSize','uBodyH','uSquash','uBend','uCap','uHop','uLean','uH1','uH2','uP1','uP2','uFA','uFB','uMix','uTex']
-      .forEach(n=>this.u[n]=gl.getUniformLocation(pr,n));
+    this.u={};['uCell','uAnchor','uBoxMin','uBoxSize','uGrab','uDrag','uSub','uRig','uBodyH','uSquash','uBend','uCap','uHop','uLean','uGrabR',
+      'uH1','uH2','uP1','uP2','uFA','uFB','uMix','uAlpha'].forEach(n=>this.u[n]=gl.getUniformLocation(pr,n));
     const B=MUSH.box;
     gl.uniform2f(this.u.uCell,...MUSH.cell);gl.uniform2f(this.u.uAnchor,...MUSH.anchor);
     gl.uniform2f(this.u.uBoxMin,-B.l,-B.t);gl.uniform2f(this.u.uBoxSize,this.bw,this.bh);
@@ -1724,22 +1756,25 @@ class Mush{
     return true;
   }
   upload(img){
-    if(!this.ok){ // без WebGL — просто картинка кадру
-      this.cv.style.display='none';
-      if(!this.fb){this.fb=document.createElement('div');this.fb.className='mush-fb';this.host.prepend(this.fb);}
-      this.fallbackPose();return;
-    }
+    if(!this.ok){this.cv.style.display='none';this.fallbackPose();return;}
     const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.LINEAR));
+    [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(p=>gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE));
     this.tex=t; this.kick();
   }
+  /* без WebGL — тіло й ручки простими картинками */
   fallbackPose(){
-    if(!this.fb)return; const [AW,AH]=MUSH.atlas,[CW,CH]=MUSH.cell,B=MUSH.box,f=MUSH.frames[this.pose];
-    Object.assign(this.fb.style,{left:(B.l/this.bw*100)+'%',top:(B.t/this.bh*100)+'%',width:(CW/this.bw*100)+'%',height:(CH/this.bh*100)+'%',
-      backgroundImage:`url(${MUSH.src})`,backgroundSize:`${AW/CW*100}% ${AH/CH*100}%`,backgroundPosition:`${f[0]/(AW-CW)*100}% ${f[1]/(AH-CH)*100}%`});
+    if(this.ok)return; const [AW,AH]=MUSH.atlas,B=MUSH.box,bw=this.bw,bh=this.bh;
+    this.host.querySelectorAll('.mush-fb').forEach(e=>e.remove());
+    const put=(a,sub)=>{const e=document.createElement('i');e.className='mush-fb';
+      Object.assign(e.style,{left:((sub[0]+B.l)/bw*100)+'%',top:((sub[1]+B.t)/bh*100)+'%',width:(sub[2]/bw*100)+'%',height:(sub[3]/bh*100)+'%',
+        backgroundImage:`url(${MUSH.src})`,backgroundSize:`${AW/a[2]*100}% ${AH/a[3]*100}%`,
+        backgroundPosition:`${a[0]/(AW-a[2])*100}% ${a[1]/(AH-a[3])*100}%`});
+      this.host.insertBefore(e,this.hit);};
+    const f=MUSH.frames[this.pose]; put([f[0],f[1],400,320],[0,0,400,320]);
+    (MUSH.sprites[this.pose]||[]).forEach(s=>put(s.a,s.sub));
   }
   resize(){
     const r=this.host.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2.5);
@@ -1747,10 +1782,41 @@ class Mush{
     if(this.cv.width!==w||this.cv.height!==h){this.cv.width=w;this.cv.height=h;if(this.gl)this.gl.viewport(0,0,w,h);this.draw();}
   }
   lowfx(){return document.documentElement.dataset.fx==='low'||matchMedia('(prefers-reduced-motion: reduce)').matches;}
+  /* ---------- пальцем: желе ---------- */
+  bindDrag(){
+    const toCell=e=>{const r=this.host.getBoundingClientRect(),B=MUSH.box;
+      return[(e.clientX-r.left)/r.width*this.bw-B.l,(e.clientY-r.top)/r.height*this.bh-B.t];};
+    const h=this.hit;
+    h.addEventListener('pointerdown',e=>{
+      e.stopPropagation(); try{h.setPointerCapture(e.pointerId);}catch(_){}
+      const [x,y]=toCell(e); this.drag=true; this.moved=0; this.gx=x; this.gy=y; this.sx=x; this.sy=y;
+      this.dx*=.3; this.dy*=.3; this.vx=this.vy=0; this.lastMove=performance.now();
+      this.R=(y<175?118:96)*(.75+.25*MUSH.soft);           // за шапку тягнеться ширша ділянка
+      this.host.classList.add('m-drag'); this.kick();
+    });
+    h.addEventListener('pointermove',e=>{
+      if(!this.drag)return; const [x,y]=toCell(e),now=performance.now();
+      const rx=x-this.sx,ry=y-this.sy,L=Math.hypot(rx,ry); this.moved=Math.max(this.moved,L);
+      const max=105*MUSH.soft,k=L>0?max*Math.tanh(L/max)/L:0; // що далі тягнеш, то тугіше
+      const nx=rx*k,ny=ry*k,dt=Math.max(8,now-this.lastMove)/1000;
+      this.vx=(nx-this.dx)/dt; this.vy=(ny-this.dy)/dt; this.dx=nx; this.dy=ny; this.lastMove=now;
+      if(this.moved>8&&this.pose!=='ring'&&!this.react)this.go('ring');
+    });
+    const up=()=>{
+      if(!this.drag)return; this.drag=false; this.host.classList.remove('m-drag');
+      if(this.moved<8){this.poke(); if(this.onTap)this.onTap(); return;}
+      this.vx=Math.max(-900,Math.min(900,this.vx)); this.vy=Math.max(-900,Math.min(900,this.vy));
+      this.capV+=this.vx*.004; this.sqV+=Math.min(3,Math.hypot(this.dx,this.dy)/40);
+      if(this.base!=='ring')this.reactWith('happy',1.8);
+      if(navigator.vibrate){try{navigator.vibrate(12)}catch(_){}}
+    };
+    h.addEventListener('pointerup',up); h.addEventListener('pointercancel',up);
+  }
   /* ---------- керування ---------- */
   setPose(p){
-    if(this.react&&p!==this.react){this.base=p;return;}   // реакція догравала — повернемось потім
-    this.base=p; this.go(p);
+    this.base=p;
+    if(this.react||this.drag)return;                     // реакція чи желе догравали — повернемось потім
+    this.go(p);
   }
   go(p){
     if(p===this.pose)return;
@@ -1758,14 +1824,15 @@ class Mush{
     this.host.dataset.pose=p; this.waveT=-1; this.fallbackPose(); this.kick();
   }
   reactWith(p,secs){
-    if(this.pose==='ring')return;
-    this.base=this.base||this.pose; this.react=p; this.reactUntil=this.t+secs; this.go(p); this.hopV=2.2;
+    if(this.base==='ring')return;
+    this.react=p; this.reactUntil=this.t+secs; this.go(p); this.hopV=2.2;
   }
   poke(){
     this.sqV+=2.6; this.capV+=1.2;
-    if(this.pose==='idle'||this.pose==='sleep'){this.reactWith(Math.random()<.5?'happy':'love',2.4);}
+    if(this.base!=='ring')this.reactWith(Math.random()<.5?'happy':'love',2.4);
     this.kick();
   }
+  bounceSmall(){this.hopV=Math.max(this.hopV,1.4);this.kick();}
   kick(){
     const want=this.ok&&this.tex&&this.visible&&!document.hidden;
     if(want&&!this.running){this.running=true;this.last=performance.now();requestAnimationFrame(ts=>this.frame(ts));}
@@ -1774,11 +1841,12 @@ class Mush{
   }
   frame(ts){
     if(!this.running)return;
-    let dt=Math.min(.05,(ts-this.last)/1000);this.last=ts;
-    if(this.lowfx()){this.t+=dt;this.step(0);this.draw();this.running=false;return;}
+    const dt=Math.min(.05,(ts-this.last)/1000);this.last=ts;
+    if(this.lowfx()&&!this.drag&&Math.hypot(this.dx,this.dy)<.5){this.t+=dt;this.step(0);this.draw();this.running=false;return;}
     this.t+=dt; this.step(dt);
-    // у спокої досить 30 кадрів на секунду — батарея скаже дякую; дзвінок і реакції — 60
-    const calm=!this.react&&(this.pose==='idle'||this.pose==='sleep')&&this.mix<=0&&this.blink<=0&&this.waveT<0&&this.hop<=0;
+    // у спокої досить 30 кадрів на секунду; дзвінок, реакції й желе — 60
+    const calm=!this.react&&!this.drag&&Math.hypot(this.dx,this.dy)<.5&&(this.pose==='idle'||this.pose==='sleep')
+      &&this.mix<=0&&this.blink<=0&&this.waveT<0&&this.hop<=0;
     this.skip=calm?!this.skip:false;
     if(!this.skip)this.draw();
     requestAnimationFrame(t2=>this.frame(t2));
@@ -1786,19 +1854,20 @@ class Mush{
   /* ---------- фізика ---------- */
   step(dt){
     const t=this.t,P=this.pose;
-    if(this.react&&t>=this.reactUntil){const b=this.base||'idle';this.react=null;this.go(b);}
-    // пружини: сплющення, шапка, стрибок
-    const spring=(x,v,k,c,target)=>{const a=-k*(x-target)-c*v;v+=a*dt;x+=v*dt;return[x,v];};
-    let squash=0,bend=0,lean=0,h1=0,h2=0,hop=0;
-    if(P==='idle'){
-      squash=.016*Math.sin(t*2*Math.PI/3.4);
-      bend=.02*Math.sin(t*2*Math.PI/5.3);
-      if(t>this.nextWave&&this.waveT<0){this.waveT=0;}
+    if(this.react&&t>=this.reactUntil&&!this.drag){this.react=null;this.go(this.base||'idle');}
+    if(!this.drag&&!this.react&&this.pose==='ring'&&this.base!=='ring')this.go(this.base);
+    const spring=(x,v,k,c,target)=>{v+=(-k*(x-target)-c*v)*dt;x+=v*dt;return[x,v];};
+    let squash=0,bend=0,lean=0,wR=0,wL=0,hop=0;
+    if(this.drag){wR=.25*Math.sin(t*2*Math.PI*3);wL=.25*Math.sin(t*2*Math.PI*3+1);}   // ручками дриґає
+    else if(P==='idle'){
+      squash=.016*Math.sin(t*2*Math.PI/3.4); bend=.02*Math.sin(t*2*Math.PI/5.3);
+      if(t>this.nextWave&&this.waveT<0)this.waveT=0;
       if(this.waveT>=0){
         this.waveT+=dt; const w=this.waveT,L=1.9,env=Math.sin(Math.PI*Math.min(1,w/L));
-        h1=-.62*Math.sin(w*2*Math.PI*2.3)*env; bend+=.012*Math.sin(w*2*Math.PI*2.3)*env;
+        wR=(.16+.34*Math.sin(w*2*Math.PI*2.3))*env; bend+=.01*Math.sin(w*2*Math.PI*2.3)*env;
         if(w>L){this.waveT=-1;this.nextWave=t+5+Math.random()*5;}
       }
+      wL=.05*Math.sin(t*2*Math.PI/3.1);
       if(t>this.nextHop){this.hopV=1.6;this.nextHop=t+10+Math.random()*10;}
     } else if(P==='sleep'){
       squash=.03*Math.sin(t*2*Math.PI/4.4); bend=.004*Math.sin(t*2*Math.PI/4.4);
@@ -1806,41 +1875,59 @@ class Mush{
       const ph=(t%.72)/.72; hop=Math.pow(Math.sin(Math.PI*ph),.9)*.075;
       squash=ph<.12?.12*(1-ph/.12):-.03*Math.sin(Math.PI*ph);
       bend=.03*Math.sin(t*2*Math.PI*1.39); lean=.05*Math.sin(t*2*Math.PI*1.39);
-      h1=-.55*Math.sin(t*2*Math.PI*3.1); h2=.5*Math.sin(t*2*Math.PI*3.1+1.2);
+      wR=.12+.38*Math.sin(t*2*Math.PI*3.1); wL=.12+.38*Math.sin(t*2*Math.PI*3.1+1.2);
     } else if(P==='happy'){
       squash=.02*Math.sin(t*2*Math.PI*1.2); bend=.025*Math.sin(t*2*Math.PI*.9);
-      h1=-.45*Math.sin(t*2*Math.PI*2.4);
+      wR=.14+.32*Math.sin(t*2*Math.PI*2.4);
     } else if(P==='love'){
       const beat=Math.max(0,Math.sin(t*2*Math.PI*1.6)); squash=-.045*Math.pow(beat,6)+.012;
       lean=.07*Math.sin(t*2*Math.PI*.55); bend=.015*Math.sin(t*2*Math.PI*.55);
     }
-    // стрибок: балістика + приземлення в сплющення
+    // відпущене желе повертається пружиною
+    if(!this.drag){const k=150*(.6+.4*MUSH.bounce),c=9.5/(MUSH.bounce*1.15);
+      this.vx+=(-k*this.dx-c*this.vx)*dt;this.vy+=(-k*this.dy-c*this.vy)*dt;this.dx+=this.vx*dt;this.dy+=this.vy*dt;
+      if(Math.abs(this.dx)+Math.abs(this.dy)<.05&&Math.abs(this.vx)+Math.abs(this.vy)<.5){this.dx=this.dy=this.vx=this.vy=0;}}
     this.hopV-=9.5*dt; this.hop+=this.hopV*dt*.12; if(this.hop<0){if(this.hopV<-1)this.sqV+=Math.min(3,-this.hopV*.9);this.hop=0;this.hopV=0;}
-    [this.sq,this.sqV]=spring(this.sq,this.sqV,170,9,0);
+    [this.sq,this.sqV]=spring(this.sq,this.sqV,170*(.7+.3*MUSH.bounce),9/MUSH.bounce,0);
     const bendV=(bend-this.lastBend)/Math.max(dt,1e-3); this.lastBend=bend;
     [this.cap,this.capV]=spring(this.cap,this.capV,95,7,-bendV*.09);
-    // кліпання
     if((P==='idle'||P==='ring')&&t>this.nextBlink){this.blink=.11;this.nextBlink=t+(Math.random()<.2?.28:2.2+Math.random()*3.6);}
     this.blink=Math.max(0,this.blink-dt);
     this.mix=Math.max(0,this.mix-dt/.18);
-    this.p={squash:squash+this.sq*.06,bend,cap:this.cap,hop:hop+this.hop,lean,h1,h2};
-    // прикраси «помах» видно лише під час помаху
-    this.host.classList.toggle('waving',this.waveT>=0);
+    this.p={squash:squash+this.sq*.06,bend,cap:this.cap,hop:hop+this.hop,lean,wR,wL};
+    this.host.classList.toggle('waving',this.waveT>=0&&!this.drag);
   }
-  rect(key){const f=MUSH.frames[key],[AW,AH]=MUSH.atlas,[CW,CH]=MUSH.cell;return[f[0]/AW,f[1]/AH,CW/AW,CH/AH];}
+  rect(a){const [AW,AH]=MUSH.atlas;return[a[0]/AW,a[1]/AH,a[2]/AW,a[3]/AH];}
+  cellRect(key){const f=MUSH.frames[key];return this.rect([f[0],f[1],400,320]);}
   draw(){
-    if(!this.ok||!this.tex)return; const gl=this.gl,u=this.u,p=this.p||{squash:0,bend:0,cap:0,hop:0,lean:0,h1:0,h2:0};
-    const cur=this.blink>0&&MUSH.frames[this.pose+'_blink']?this.pose+'_blink':this.pose;
-    const H=MUSH.hands[this.pose]||MUSH.hands.idle;
+    if(!this.ok||!this.tex)return; const gl=this.gl,u=this.u,p=this.p||{squash:0,bend:0,cap:0,hop:0,lean:0,wR:0,wL:0};
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(u.uSquash,p.squash);gl.uniform1f(u.uBend,p.bend);gl.uniform1f(u.uCap,p.cap);
     gl.uniform1f(u.uHop,p.hop);gl.uniform1f(u.uLean,p.lean);
-    gl.uniform4f(u.uH1,H[0].c[0],H[0].c[1],H[0].r,p.h1);gl.uniform2f(u.uP1,...H[0].p);
-    gl.uniform4f(u.uH2,H[1].c[0],H[1].c[1],H[1].r,p.h2);gl.uniform2f(u.uP2,...H[1].p);
-    // перехід між позами: стара (A) → нова (B)
-    if(this.mix>0){gl.uniform4f(u.uFA,...this.rect(cur));gl.uniform4f(u.uFB,...this.rect(this.prev));gl.uniform1f(u.uMix,this.mix);}
-    else{gl.uniform4f(u.uFA,...this.rect(cur));gl.uniform4f(u.uFB,...this.rect(cur));gl.uniform1f(u.uMix,0);}
-    gl.drawElements(gl.TRIANGLES,this.nIdx,gl.UNSIGNED_SHORT,0);
+    gl.uniform2f(u.uGrab,this.gx,this.gy);gl.uniform2f(u.uDrag,this.dx,this.dy);gl.uniform1f(u.uGrabR,this.R);
+    const ang=side=>side>0?p.wR:-p.wL;                     // кут для правої/лівої ручки (додатний — назовні)
+    const gaussOf=pose=>{const g=MUSH.gauss[pose]||{};
+      return[g.R?{...g.R,a:p.wR}:null,g.L?{...g.L,a:-p.wL}:null];};
+    const setGauss=(gs)=>{
+      const [r,l]=gs;
+      if(r){gl.uniform4f(u.uH1,r.c[0],r.c[1],r.r,r.a);gl.uniform2f(u.uP1,...r.p);}else gl.uniform4f(u.uH1,0,0,1,0);
+      if(l){gl.uniform4f(u.uH2,l.c[0],l.c[1],l.r,l.a);gl.uniform2f(u.uP2,...l.p);}else gl.uniform4f(u.uH2,0,0,1,0);
+    };
+    const pass=(sub,FA,FB,mix,alpha,rig)=>{
+      gl.uniform4f(u.uSub,...sub);gl.uniform4f(u.uFA,...FA);gl.uniform4f(u.uFB,...FB);
+      gl.uniform1f(u.uMix,mix);gl.uniform1f(u.uAlpha,alpha);gl.uniform4f(u.uRig,...rig);
+      gl.drawElements(gl.TRIANGLES,this.nIdx,gl.UNSIGNED_SHORT,0);
+    };
+    // 1) тіло (з плавним переходом між позами)
+    const cur=this.blink>0&&MUSH.frames[this.pose+'_blink']?this.pose+'_blink':this.pose;
+    setGauss(gaussOf(this.pose));
+    pass([0,0,400,320],this.cellRect(cur),this.cellRect(this.mix>0?this.prev:cur),this.mix,1,[0,0,0,0]);
+    // 2) окремі ручки поверх тіла
+    gl.uniform4f(u.uH1,0,0,1,0);gl.uniform4f(u.uH2,0,0,1,0);
+    const hands=(pose,alpha)=>{if(alpha<=.01)return;(MUSH.sprites[pose]||[]).forEach(s=>{
+      const r=this.rect(s.a);pass(s.sub,r,r,0,alpha,[s.piv[0],s.piv[1],ang(s.side),1]);});};
+    if(this.mix>0)hands(this.prev,this.mix);
+    hands(this.pose,1-this.mix);
   }
 }
 
@@ -1849,6 +1936,88 @@ function initMush(){
   try{heroMush=new Mush($('#heroMush'),{pose:'idle'});}catch(e){}
   try{ringMush=new Mush($('#ringMush'),{pose:'ring'});}catch(e){}
 }
+
+/* ---------- фрази грибочка ---------- */
+const SAY={
+  greet:'Доброго ранку, красуне! 💗 Сподіваюся, ти гарно виспалась!',
+  morning:[
+    'Сьогодні буде щось хороше. Я відчуваю! ✨',
+    'У мене гарне передчуття щодо цього дня! 🌤️',
+    'Ти заслуговуєш на щось хороше сьогодні! 🎀',
+    'Нехай цей день буде до тебе лагідним! 🌸',
+    'Сьогодні чудовий день для маленьких радощів! 🍓',
+    'Надсилаю тобі трішечки грибного позитиву! 🍄'],
+  day:[
+    'Сподіваюся, ти вже з\'їла щось смачненьке! 🥐',
+    'Час трохи видихнути, красуне! 🌿',
+    'Слухай, а ти знаєш, що ти красуня? 💫',
+    'До речі, ти сьогодні дуже мила. Просто кажу. 🌷',
+    'Ну яка ж ти все-таки мила 🥹',
+    'Перепрошую, а хто тут у нас така красуня? 👀',
+    'Так, це нагадування, що ти гарнюня. Можеш продовжувати свої справи 💅'],
+  evening:[
+    'Ти сьогодні молодець. Навіть якщо не все встигла 🤍',
+    'Якби я міг, я б приніс тобі чайочок ☕',
+    'Давай потроху готуватися до солодких снів? 🌙',
+    'Сподіваюся, ти сьогодні була до себе доброю. 🫶',
+    'Завтра буде новий день, а сьогодні можна просто побути. 🕯️',
+    'Не забудь вмитися, почистити зубки й подбати про себе. 🫧'],
+  any:[
+    {t:'Давай сьогодні без зайвих подвигів? 🛋️'},
+    {t:'Сьогодні я бачив гарненьку квіточку. Згадав про тебе! 🌼'},
+    {t:'Мені подобаються такі тихі вечори 🌌',eve:1},
+    {t:'Я сьогодні нічого особливого не робив. Було чудово 😌',eve:1},
+    {t:'Якби я мав кишеньки, носив би там цукерки 🍬'},
+    {t:'Сьогодні чудовий день для чогось смачненького 🍰'},
+    {t:'Сьогодні я вирішив не поспішати. Вийшло навіть занадто добре 🐌'},
+    {t:'У мене є підозра, що печиво робить життя кращим 🍪'},
+    {t:'Ти не зобов\'язана бути в настрої щодня. Навіть я іноді просто гриб 🍄'},
+    {t:'До речі, ти сьогодні дуже навіть нічого. І не сперечайся зі мною 😤'},
+    {t:'Я б приготував тобі сніданок, але боюся, що з\'їв би його дорогою 🍳'},
+    {t:'Здається, я загубив свою уявну чашку. Знову 🫖'}]
+};
+const Say={last:0,timer:0,hideT:0,
+  part(){const h=new Date().getHours();return h>=5&&h<12?'morning':h>=12&&h<18?'day':'evening';},
+  pick(){
+    const part=this.part();let recent=[];try{recent=JSON.parse(localStorage.getItem('sv_said')||'[]')}catch(e){}
+    const own=SAY[part],any=SAY.any.filter(x=>!x.eve||part==='evening').map(x=>x.t);
+    let pool=(Math.random()<.55?own:any).filter(t=>!recent.includes(t));
+    if(!pool.length)pool=own.concat(any).filter(t=>!recent.includes(t));
+    if(!pool.length)pool=own;
+    const t=pool[Math.floor(Math.random()*pool.length)];
+    recent.push(t);recent=recent.slice(-8);try{localStorage.setItem('sv_said',JSON.stringify(recent))}catch(e){}
+    return t;
+  },
+  /* перший раз за ранок — привітання */
+  greetIfMorning(){
+    const d=new Date(),h=d.getHours(),key=d.toDateString();
+    if(h<5||h>=12||$('#ring').classList.contains('on'))return false;   // під дзвінком не вітаємось — дочекаємось вимкнення
+    let g='';try{g=localStorage.getItem('sv_greet')||''}catch(e){}
+    if(g===key)return false;
+    try{localStorage.setItem('sv_greet',key)}catch(e){}
+    this.show(SAY.greet,'love');return true;
+  },
+  show(t,react){
+    if($('#ring').classList.contains('on'))return;
+    const el=$('#say');$('#sayTxt').textContent=t;el.classList.add('on');this.last=Date.now();
+    clearTimeout(this.hideT);this.hideT=setTimeout(()=>el.classList.remove('on'),Math.min(9500,4200+t.length*55));
+    if(heroMush){if(react)heroMush.reactWith(react,2.6);else heroMush.bounceSmall();}
+  },
+  random(){this.show(this.pick());},
+  hide(){clearTimeout(this.hideT);$('#say').classList.remove('on');},
+  schedule(){clearTimeout(this.timer);this.timer=setTimeout(()=>{if(!document.hidden)this.random();this.schedule();},(5+Math.random()*4)*60000);},
+  init(){
+    $('#say').addEventListener('click',()=>this.hide());
+    setTimeout(()=>{if(!this.greetIfMorning())this.random();},1800);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden)return;
+      if(this.greetIfMorning())return;
+      if(Date.now()-this.last>15*60000)setTimeout(()=>this.random(),700);
+    });
+    this.schedule();
+    if(heroMush)heroMush.onTap=()=>this.random();
+  }
+};
 
 /* ---------- ніч: грибочок спить ---------- */
 function nightness(h){
@@ -2339,7 +2508,7 @@ $('#ringSnooze').onclick=snoozeRing;
 /* ===================== СТАРТ ===================== */
 (async function init(){
   await load();
-  initMush();buildStars();applyTheme();buildPresets();Par.init();initPop();
+  initMush();buildStars();applyTheme();buildPresets();Par.init();initPop();Say.init();
   $('#tSoundName').textContent=soundName(S.settings.timerSound);
   $('#tDurVal').textContent=S.settings.timerDur===0?'до вимкнення'
     :S.settings.timerDur>=60?(S.settings.timerDur/60)+' хв':S.settings.timerDur+' с';
