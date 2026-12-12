@@ -34,6 +34,16 @@ public class MainActivity extends BridgeActivity {
         }
 
         applyAlarmWindowFlags(getIntent());
+        markMicroOpen(getIntent());
+    }
+
+    /** Відкрили натиском на дрібничку — веб-частина покаже екран дрібничок. */
+    private void markMicroOpen(Intent intent) {
+        if (intent != null && intent.getBooleanExtra("micro", false)) {
+            AlarmPlugin.prefs(this).edit().putBoolean(Micro.K_OPEN, true).apply();
+            intent.removeExtra("micro");
+            AlarmPlugin.emitMicro();
+        }
     }
 
     @Override
@@ -41,6 +51,7 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyAlarmWindowFlags(intent);
+        markMicroOpen(intent);
     }
 
     /**

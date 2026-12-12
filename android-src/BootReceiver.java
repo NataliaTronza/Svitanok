@@ -34,5 +34,8 @@ public class BootReceiver extends BroadcastReceiver {
                 }
             }
         } catch (Exception ignored) { }
+
+        // дрібнички теж треба перевиставити
+        try { Micro.reschedule(ctx); } catch (Exception ignored) { }
     }
 }

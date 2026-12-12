@@ -43,12 +43,62 @@ public class AlarmPlugin extends Plugin {
         instance = this;
     }
 
+    /** Дрібнички змінились (прийшла нова, відмітили в сповіщенні) — сказати веб-частині. */
+    public static void emitMicro() {
+        if (instance == null) return;
+        instance.notifyListeners("microChanged", new JSObject(), true);
+    }
+
     /** Викликається з AlarmReceiver, коли застосунок уже живий. */
     public static void emitFired(String id) {
         if (instance == null) return;
         JSObject o = new JSObject();
         o.put("id", id);
         instance.notifyListeners("alarmFired", o, true);
+    }
+
+    // ---------------------------------------------------------------- дрібнички
+
+    /** Налаштування й список завдань від веб-частини. */
+    @PluginMethod
+    public void microConfig(PluginCall call) {
+        JSObject cfg = call.getObject("cfg");
+        if (cfg != null) Micro.config(getContext(), cfg);
+        call.resolve(microStateObj(false));
+    }
+
+    /** План на сьогодні + історія минулих днів (забирається один раз) + чи відкрили зі сповіщення. */
+    @PluginMethod
+    public void microState(PluginCall call) {
+        call.resolve(microStateObj(true));
+    }
+
+    private JSObject microStateObj(boolean take) {
+        Context ctx = getContext();
+        JSObject ret = new JSObject();
+        try {
+            ret.put("today", new JSObject(Micro.plan(ctx).toString()));
+            if (take) {
+                ret.put("hist", new JSArray(prefs(ctx).getString(Micro.K_HIST, "[]")));
+                ret.put("open", prefs(ctx).getBoolean(Micro.K_OPEN, false));
+                prefs(ctx).edit().putString(Micro.K_HIST, "[]").putBoolean(Micro.K_OPEN, false).apply();
+            }
+        } catch (Exception ignored) { }
+        return ret;
+    }
+
+    @PluginMethod
+    public void microMark(PluginCall call) {
+        String id = call.getString("id"), st = call.getString("st", "done");
+        boolean ok = id != null && Micro.mark(getContext(), id, st);
+        JSObject ret = microStateObj(false); ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void microExtra(PluginCall call) {
+        Micro.extra(getContext());
+        call.resolve(microStateObj(false));
     }
 
     // ---------------------------------------------------------------- методи
@@ -108,7 +158,15 @@ public class AlarmPlugin extends Plugin {
         prefs(ctx).edit().remove(K_PEND).apply();
         NotificationManager nm =
                 (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancelAll();
+        // прибираємо лише сповіщення будильника — дрібнички лишаються
+        if (nm != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    for (android.service.notification.StatusBarNotification s : nm.getActiveNotifications())
+                        if (CHANNEL.equals(s.getNotification().getChannelId())) nm.cancel(s.getTag(), s.getId());
+                } catch (Exception e) { nm.cancelAll(); }
+            } else nm.cancelAll();
+        }
         call.resolve();
     }
 

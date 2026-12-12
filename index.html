@@ -614,6 +614,99 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
 .ring-mush{width:98%;margin-bottom:4%}
 @media (max-height:640px){.ring-orb{width:min(160px,42vw)}}
 
+
+/* ===================== ДРІБНИЧКИ ===================== */
+.nrow{display:flex;align-items:center;gap:8px}
+.nrow .next{max-width:calc(100% - 172px)}
+.mc-btn{position:relative;z-index:5;width:50px;height:50px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--glass-2);border:1px solid var(--brd);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 18px var(--shadow)}
+.mc-btn:active{transform:scale(.93)}
+.mc-btn svg{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);transform:rotate(-90deg)}
+.mc-trk{fill:none;stroke:var(--track);stroke-width:3.2}
+.mc-prg{fill:none;stroke:var(--accent);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:125.7;stroke-dashoffset:125.7;transition:stroke-dashoffset .5s}
+.mc-n{font-family:var(--font-m);font-size:12px;font-weight:500;letter-spacing:-.02em}
+.mc-dot{position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 0 2px var(--glass-2),0 0 10px var(--accent);transform:scale(0);transition:transform .3s}
+.mc-btn.new .mc-dot{transform:scale(1);animation:mcpulse 1.6s ease-in-out infinite}
+@keyframes mcpulse{50%{box-shadow:0 0 0 2px var(--glass-2),0 0 18px var(--accent)}}
+.mc-sheet{max-height:92vh}
+.mc-sec{padding:14px 16px;margin-bottom:12px;border-radius:20px;background:var(--glass);border:1px solid var(--brd-soft)}
+.mc-top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.mc-big{font-family:var(--font-d);font-weight:300;font-size:28px;letter-spacing:-.02em;line-height:1.1}
+.mc-sub{font-size:13px;color:var(--muted)}
+.mc-streak{font-size:13px;color:var(--muted);text-align:right}
+.mc-streak b{display:block;font-size:17px;color:var(--text);font-weight:600}
+.mc-it{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:15px;background:var(--glass-2);border:1px solid var(--brd-soft);margin-bottom:8px}
+.mc-it .e{font-size:20px;flex:none;width:26px;text-align:center}
+.mc-it .tx{flex:1;min-width:0;font-size:15px;line-height:1.35}
+.mc-it .tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.mc-it.done .tx{opacity:.55;text-decoration:line-through;text-decoration-color:var(--muted)}
+.mc-it.skip .tx{opacity:.45}
+.mc-ck{position:relative;width:34px;height:34px;flex:none;border-radius:50%;border:2px solid var(--accent);display:grid;place-items:center;
+  color:var(--accent-ink);font-size:17px;font-weight:700;transition:background .2s}
+.mc-it.done .mc-ck{background:var(--accent);box-shadow:0 0 14px var(--accent)}
+.mc-ck::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--accent);opacity:0}
+.mc-it.pop .mc-ck::after{animation:mcring .5s ease-out}
+@keyframes mcring{0%{opacity:.9;transform:scale(.7)}100%{opacity:0;transform:scale(1.5)}}
+.mc-sk{width:30px;height:30px;flex:none;border-radius:50%;color:var(--muted);font-size:13px;background:var(--track)}
+.mc-wait{font-size:13px;color:var(--muted);margin:4px 2px 10px}
+.mc-more{width:100%}
+.mc-empty{font-size:14px;color:var(--muted);padding:6px 2px 10px}
+.mc-h{display:flex;align-items:center;justify-content:space-between;font-weight:600;margin-bottom:10px}
+.mc-nav{width:34px;height:34px;border-radius:50%;background:var(--track);font-size:18px}
+.mc-cnt{font-family:var(--font-m);font-weight:400;font-size:13px;color:var(--muted)}
+.mc-chart{display:flex;align-items:flex-end;gap:2px;height:110px;padding-top:14px}
+.mc-bar{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.mc-bar i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:var(--track);position:absolute;bottom:14px}
+.mc-bar b{display:block;width:100%;border-radius:4px 4px 2px 2px;background:linear-gradient(var(--accent-2),var(--accent));position:relative;z-index:1;margin-bottom:14px}
+.mc-bar span{position:absolute;bottom:0;font-size:9px;color:var(--muted);font-family:var(--font-m)}
+.mc-bar.today span{color:var(--text);font-weight:600}
+.mc-bar.today::before{content:'';position:absolute;inset:0 -1px 12px;border-radius:6px;background:var(--track);opacity:.6}
+.mc-sum{font-size:13px;color:var(--muted);margin-top:8px}
+.mc-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ach{padding:10px 8px;border-radius:16px;text-align:center;background:var(--glass-2);border:1px solid var(--brd-soft)}
+.ach .ae{font-size:26px;line-height:1.2;display:block}
+.ach b{display:block;font-size:12.5px;font-weight:600;margin-top:3px;line-height:1.25}
+.ach small{display:block;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.ach.lock .ae{filter:grayscale(1);opacity:.35}
+.ach.lock b{opacity:.6}
+.ach.got{border-color:var(--accent);box-shadow:0 0 16px var(--accent-soft)}
+.mc-step{display:flex;align-items:center;gap:6px}
+.mc-step button{width:36px;height:36px;border-radius:50%;background:var(--track);font-size:18px}
+.mc-step b{min-width:22px;text-align:center;font-family:var(--font-m);font-size:17px}
+.mc-tr{flex-wrap:wrap}
+.mc-tr .rl{flex:1 1 100%}
+.mc-time{display:flex;align-items:center;gap:8px;flex:1 1 100%}
+.mc-time input{flex:1}
+.mc-time input,.mc-in,.mc-sel{font:inherit;color:var(--text);background:var(--glass-2);border:1px solid var(--brd-soft);border-radius:12px;padding:8px 10px}
+.mc-time input{min-width:0;font-family:var(--font-m);font-size:15px;padding:10px 12px}
+.mc-lbl{font-size:13px;color:var(--muted);margin:14px 2px 8px}
+.mc-cats{display:flex;flex-wrap:wrap;gap:7px}
+.mc-cat{padding:8px 13px;border-radius:99px;background:var(--glass-2);border:1px solid var(--brd-soft);font-size:13px}
+.mc-cat.on{background:var(--accent-soft);border-color:var(--accent)}
+.mc-task{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--brd-soft)}
+.mc-task:last-child{border-bottom:none}
+.mc-task .e{width:24px;text-align:center;flex:none}
+.mc-task .tx{flex:1;min-width:0;font-size:14px;line-height:1.35}
+.mc-task.off .tx,.mc-task.off .e{opacity:.4}
+.mc-task .ed{width:32px;height:32px;border-radius:50%;background:var(--track);font-size:13px;flex:none}
+.mc-task .sw{transform:scale(.85)}
+.mc-edit{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--brd-soft)}
+.mc-edit .mc-add-row .btn{padding:10px 14px;font-size:14px}
+.mc-add{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mc-add-row{display:flex;gap:8px}
+.mc-add-row .mc-sel{flex:1}
+.mc-add-row .btn{padding:10px 18px;font-size:14px}
+.ach-pop{position:fixed;z-index:120;left:50%;top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;
+  padding:12px 18px 12px 14px;border-radius:20px;background:var(--glass-2);border:1px solid var(--brd);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:0 12px 40px var(--shadow),0 0 30px var(--accent-soft);
+  transform:translate(-50%,-140%);transition:transform .5s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
+.ach-pop.on{transform:translate(-50%,0)}
+.ach-pop .ap-e{font-size:32px}
+.ach-pop small{display:block;font-size:12px;color:var(--muted)}
+.ach-pop b{font-size:15px}
+
 /* ---------- грибочок ---------- */
 /* ---------- репліки грибочка ---------- */
 .say{position:absolute;z-index:6;right:128px;bottom:36px;max-width:min(66%,250px);padding:10px 14px 11px;
@@ -676,7 +769,13 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
         </div>
         <button class="gear" id="btnSettings" aria-label="Налаштування">⚙</button>
       </div>
-      <div class="next off" id="nextChip"><span class="dot"></span><span id="nextTxt">Будильників немає</span></div>
+      <div class="nrow">
+        <div class="next off" id="nextChip"><span class="dot"></span><span id="nextTxt">Будильників немає</span></div>
+        <button class="mc-btn" id="btnMicro" aria-label="Дрібнички на сьогодні">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="mc-trk" cx="24" cy="24" r="20"/><circle class="mc-prg" id="mcPrg" cx="24" cy="24" r="20"/></svg>
+          <span class="mc-n" id="mcN">0/4</span><i class="mc-dot" id="mcDot"></i>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -962,6 +1061,51 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
     </div>
   </div>
 </div>
+
+<div class="sheet mc-sheet" id="sheetMicro" aria-label="Дрібнички">
+  <div class="grab"></div>
+  <div class="sheet-head">
+    <h2>Дрібнички</h2>
+    <button class="x" id="mcClose" aria-label="Закрити">✕</button>
+  </div>
+  <div class="sheet-body">
+    <section class="mc-sec">
+      <div class="mc-top">
+        <div><div class="mc-big" id="mcBig">0 з 4</div><div class="mc-sub" id="mcSub">сьогодні</div></div>
+        <div class="mc-streak" id="mcStreak"></div>
+      </div>
+      <div class="mc-list" id="mcList"></div>
+      <div class="mc-wait" id="mcWait"></div>
+      <button class="btn mc-more" id="mcMore">Хочу ще одну</button>
+    </section>
+    <section class="mc-sec">
+      <div class="mc-h"><button class="mc-nav" id="mcPrev" aria-label="Попередній місяць">‹</button><span id="mcMonth">Грудень</span><button class="mc-nav" id="mcNext" aria-label="Наступний місяць">›</button></div>
+      <div class="mc-chart" id="mcChart"></div>
+      <div class="mc-sum" id="mcSum"></div>
+    </section>
+    <section class="mc-sec">
+      <div class="mc-h"><span>Ачівки</span><span class="mc-cnt" id="mcAchN"></span></div>
+      <div class="mc-ach" id="mcAch"></div>
+    </section>
+    <section class="mc-sec">
+      <div class="mc-h"><span>Налаштування</span></div>
+      <div class="row"><div class="rl"><b>Надсилати дрібнички</b><span>сповіщеннями протягом дня</span></div><div class="sw" id="mcOn"></div></div>
+      <div class="row"><div class="rl"><b>Скільки на день</b><span id="mcPerHint">приходитимуть у випадковий час</span></div>
+        <div class="mc-step"><button id="mcMinus" aria-label="Менше">−</button><b id="mcPer">4</b><button id="mcPlus" aria-label="Більше">+</button></div></div>
+      <div class="row mc-tr"><div class="rl"><b>Коли приходять</b><span>вікно, у якому грибочок надсилає дрібнички</span></div>
+        <div class="mc-time"><input type="time" id="mcFrom" value="09:00"><span>–</span><input type="time" id="mcTo" value="21:00"></div></div>
+      <div class="mc-lbl">Категорії</div>
+      <div class="mc-cats" id="mcCats"></div>
+      <div class="mc-lbl">Завдання</div>
+      <div class="mc-tasks" id="mcTasks"></div>
+      <div class="mc-add">
+        <input class="mc-in" id="mcNewT" placeholder="Нова дрібничка, до 5 хвилин" maxlength="120">
+        <div class="mc-add-row"><select class="mc-sel" id="mcNewC"></select><button class="btn pri" id="mcAddBtn">Додати</button></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="ach-pop" id="achPop" role="status" aria-live="polite"><span class="ap-e" id="apE">🌟</span><div><small>Нова ачівка!</small><b id="apN">Ідеальний день</b></div></div>
 
 <div id="toast"></div>
 
@@ -1530,6 +1674,7 @@ function tick(){
     lastMin=now.getMinutes();
     $('#cd').textContent=WEEK_FULL[now.getDay()]+', '+now.getDate()+' '+MONTHS[now.getMonth()];
     renderNext();
+    if(MC.d)MC.minute();
   }
   checkAlarms(ms); tickTimer(ms); if(!watch.running)tickWatch();
 }
@@ -2017,6 +2162,284 @@ const Say={last:0,timer:0,hideT:0,
     this.schedule();
     if(heroMush)heroMush.onTap=()=>this.random();
   }
+};
+
+/* ===================== ДРІБНИЧКИ =====================
+   Маленькі справи до 5 хвилин. У застосунку на телефоні план на день складає Android
+   (див. Micro.java) і сам надсилає сповіщення з кнопками «Зроблено» і «Пропустити».
+   Тут — список на сьогодні, графік за місяць, ачівки й налаштування.
+   У браузері (GitHub Pages) план складається тут же, без сповіщень. */
+const MC_CATS=[
+  {id:'order',n:'Порядок',e:'🧺'},{id:'care',n:'Турбота про себе',e:'🫖'},
+  {id:'joy',n:'Маленькі радощі',e:'✨'},{id:'move',n:'Рух',e:'💃'},{id:'art',n:'Творчість',e:'🎨'}];
+const MC_DEFAULT=[
+  ['Час трошки розхламитися','order','🧺'],
+  ['Зроби чайочок','care','🫖'],
+  ['Провідай Альберта','joy','🐈'],
+  ['Глянь у вікно, може там щось цікаве','care','🪟'],
+  ['Розімни плечики і шию','move','🧘‍♀️'],
+  ['Зроби 10 присідань','move','💪'],
+  ['Помасажуй собі ніжки','care','🦶'],
+  ['Посидь хвильку із заплющеними очима','care','😌'],
+  ['Відчини віконце й впусти трохи свіжого повітря!','care','🌬️'],
+  ['Зазирни до холодильника й наведи там трішки ладу','order','🧊'],
+  ['Причепурися для себе: бризни улюбленим парфумом!','joy','🌸'],
+  ['Потанцюй трошки','move','💃'],
+  ['Виділи 5 хвилин на книжечку','care','📖'],
+  ['Запусти прання або посудомийку. Нехай техніка теж трохи попрацює!','order','🫧'],
+  ['Давай розберемося з фотографіями. Хоча б трохи','order','🖼️'],
+  ['Як щодо нової картинки на телефон?','joy','📱'],
+  ['Зроби марочку','art','🎨'],
+  ['Склади список покупок, щоб потім не згадувати все в магазині','care','📝'],
+  ['Прибери одну поверхню, кажуть це розвантажує голову','order','🧽']];
+const MC_ACH=[
+  {id:'first',e:'🌱',n:'Перша дрібничка',d:'Виконати першу',ok:s=>s.total>=1},
+  {id:'ten',e:'🍄',n:'Десяточка',d:'10 дрібничок',ok:s=>s.total>=10},
+  {id:'fifty',e:'🎈',n:'Півсотні',d:'50 дрібничок',ok:s=>s.total>=50},
+  {id:'hundred',e:'💯',n:'Сотня',d:'100 дрібничок',ok:s=>s.total>=100},
+  {id:'perfect',e:'🌟',n:'Ідеальний день',d:'Усі дрібнички дня, від трьох',ok:s=>s.perfect>=1},
+  {id:'perfect5',e:'👑',n:'П\'ять ідеальних',d:'5 ідеальних днів',ok:s=>s.perfect>=5},
+  {id:'streak3',e:'🔗',n:'Три дні поспіль',d:'Щодня хоч одна',ok:s=>s.best>=3},
+  {id:'streak7',e:'📅',n:'Тиждень у ритмі',d:'7 днів поспіль',ok:s=>s.best>=7},
+  {id:'streak30',e:'🏆',n:'Місяць дрібничок',d:'30 днів поспіль',ok:s=>s.best>=30},
+  {id:'early',e:'🐦',n:'Ранкова пташка',d:'Виконати до 10:00',ok:s=>s.early},
+  {id:'late',e:'🦉',n:'Нічна сова',d:'Виконати після 21:00',ok:s=>s.late},
+  {id:'flash',e:'⚡',n:'Блискавка',d:'Виконати за 5 хв після сповіщення',ok:s=>s.flash},
+  {id:'rainbow',e:'🌈',n:'Різнобарв\'я',d:'4 різні категорії за день',ok:s=>s.rainbow},
+  {id:'albert',e:'🐈',n:'Друг Альберта',d:'Провідати Альберта 10 разів',ok:s=>(s.byTask.m3||0)>=10},
+  {id:'tea',e:'🫖',n:'Чайна церемонія',d:'Чайочок 10 разів',ok:s=>(s.byTask.m2||0)>=10},
+  {id:'dance',e:'💃',n:'Танцюристка',d:'Потанцювати 5 разів',ok:s=>(s.byTask.m12||0)>=5},
+  {id:'tidy',e:'🧽',n:'Чистюля',d:'20 дрібничок про порядок',ok:s=>(s.byCat.order||0)>=20},
+  {id:'more',e:'🍀',n:'Ще й ще',d:'Попросити ще одну й виконати',ok:s=>s.extra>=1}];
+const MC_MONTHS=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const mins=s=>{const[a,b]=String(s||'0:0').split(':').map(Number);return (a||0)*60+(b||0);};
+
+const MC={d:null,month:null,editing:null,
+  load(){
+    try{this.d=JSON.parse(localStorage.getItem('sv_micro')||'null')}catch(e){this.d=null;}
+    if(!this.d||!Array.isArray(this.d.tasks)){
+      this.d={on:true,per:4,from:540,to:1260,cats:{},days:{},ach:{},seq:MC_DEFAULT.length,
+        tasks:MC_DEFAULT.map((x,i)=>({id:'m'+(i+1),t:x[0],c:x[1],e:x[2],on:true}))};
+      MC_CATS.forEach(c=>this.d.cats[c.id]=true);
+    }
+    const n=new Date();this.month=[n.getFullYear(),n.getMonth()];
+  },
+  save(){try{localStorage.setItem('sv_micro',JSON.stringify(this.d))}catch(e){}},
+  task(id){return this.d.tasks.find(t=>t.id===id);},
+  active(){return this.d.tasks.filter(t=>t.on&&this.d.cats[t.c]!==false);},
+  cfg(){return {on:this.d.on,per:this.d.per,from:this.d.from,to:this.d.to,tasks:this.active().map(t=>({id:t.id,t:t.t,e:t.e}))};},
+  /* ---------- зв'язок з Android ---------- */
+  async push(){
+    if(Native.on&&Native.plug.microConfig){try{this.merge(await Native.plug.microConfig({cfg:this.cfg()}));}catch(e){}}
+    else this.planWeb(true);
+    this.save();this.render();
+  },
+  async refresh(){
+    if(Native.on&&Native.plug.microState){
+      try{const r=await Native.plug.microState();this.merge(r);if(r&&r.open)this.open();}catch(e){}
+    } else this.planWeb(false);
+    this.save();this.render();
+  },
+  merge(r){
+    if(!r)return;
+    (r.hist||[]).forEach(p=>{if(p&&p.date&&Array.isArray(p.items))this.d.days[p.date]=p.items;});
+    if(r.today&&r.today.date)this.d.days[r.today.date]=r.today.items||[];
+    this.checkAch();
+  },
+  /* ---------- план у браузері ---------- */
+  planWeb(force){
+    const k=dkey(new Date()),now=Date.now();
+    let items=this.d.days[k];
+    if(!items||force){
+      const keep=(items||[]).filter(it=>it.st!=='plan'||it.at<=now);
+      const arrived=keep.filter(it=>!it.x).length;
+      items=keep;
+      if(this.d.on)this.fillWeb(items,Math.max(now+60000,this.at(this.d.from)),this.d.per-arrived);
+      this.d.days[k]=items;
+    }
+    items.forEach(it=>{if(it.st==='plan'&&it.at<=now){it.st='sent';it.sentAt=it.at;}});
+  },
+  at(m){const d=new Date();d.setHours(0,0,0,0);return d.getTime()+m*60000;},
+  fillWeb(items,start,count){
+    const to=this.at(this.d.to);if(count<=0||to-start<60000)return;
+    const used=new Set(items.map(i=>i.id));
+    const pool=this.active().filter(t=>!used.has(t.id)).sort(()=>Math.random()-.5).slice(0,count);
+    const slot=(to-start)/pool.length;
+    pool.forEach((t,i)=>items.push({id:t.id,t:t.t,e:t.e,at:Math.round(start+i*slot+slot*(.1+.8*Math.random())),st:'plan'}));
+  },
+  /* ---------- дії ---------- */
+  async mark(id,st){
+    const k=dkey(new Date()),items=this.d.days[k]||[],it=items.find(x=>x.id===id);if(!it)return;
+    const b=this.todayStats(),allBefore=b.planned>=1&&b.doneP===b.planned;
+    if(Native.on&&Native.plug.microMark){try{this.merge(await Native.plug.microMark({id,st}));}catch(e){}}
+    else{it.st=st;if(st==='done')it.doneAt=Date.now();else delete it.doneAt;this.checkAch();}
+    this.save();this.render();
+    if(st==='done'){
+      const row=$(`.mc-it[data-id="${id}"]`);if(row){row.classList.add('pop');}
+      if(navigator.vibrate){try{navigator.vibrate(10)}catch(e){}}
+      if(heroMush)heroMush.reactWith('happy',2);
+      const t=this.todayStats();
+      if(!allBefore&&t.planned>=1&&t.doneP===t.planned)toast('Усі дрібнички на сьогодні! 🌟');
+    }
+  },
+  async extra(){
+    if(Native.on&&Native.plug.microExtra){try{this.merge(await Native.plug.microExtra());}catch(e){}}
+    else{
+      const k=dkey(new Date()),items=this.d.days[k]||(this.d.days[k]=[]),used=new Set(items.map(i=>i.id));
+      const pool=this.active().filter(t=>!used.has(t.id));
+      if(pool.length){const t=pool[Math.floor(Math.random()*pool.length)];
+        items.push({id:t.id,t:t.t,e:t.e,at:Date.now(),sentAt:Date.now(),st:'sent',x:true});}
+    }
+    const k=dkey(new Date()),items=this.d.days[k]||[];
+    if(!items.some(i=>i.x&&i.at>Date.now()-5000))toast('Сьогодні вже були всі дрібнички 🙂');
+    this.save();this.render();
+  },
+  open(){openSheet('#sheetMicro');this.render();},
+  /* ---------- підрахунки ---------- */
+  todayStats(){
+    const items=(this.d.days[dkey(new Date())]||[]),now=Date.now();
+    const arrived=items.filter(i=>i.st!=='plan'||i.at<=now);
+    const planned=items.filter(i=>!i.x).length;
+    return{items,arrived,planned,total:items.length,done:items.filter(i=>i.st==='done').length,
+      doneP:items.filter(i=>!i.x&&i.st==='done').length,waiting:items.filter(i=>i.st==='plan'&&i.at>now).length,
+      fresh:arrived.filter(i=>i.st==='sent').length};
+  },
+  stats(){
+    const s={total:0,perfect:0,best:0,cur:0,early:false,late:false,flash:false,rainbow:false,extra:0,byTask:{},byCat:{}};
+    const keys=Object.keys(this.d.days).sort();
+    let run=0,prev=null;
+    keys.forEach(k=>{
+      const items=this.d.days[k]||[],done=items.filter(i=>i.st==='done');
+      const planned=items.filter(i=>!i.x);
+      if(planned.length>=3&&planned.every(i=>i.st==='done'))s.perfect++;
+      const cats=new Set();
+      done.forEach(i=>{
+        s.total++;s.byTask[i.id]=(s.byTask[i.id]||0)+1;
+        const t=this.task(i.id),c=t?t.c:'?';s.byCat[c]=(s.byCat[c]||0)+1;cats.add(c);
+        if(i.x)s.extra++;
+        if(i.doneAt){const h=new Date(i.doneAt).getHours();if(h<10)s.early=true;if(h>=21)s.late=true;
+          if(i.doneAt-(i.sentAt||i.at)<=5*60000&&!i.x)s.flash=true;}
+      });
+      if(cats.size>=4)s.rainbow=true;
+      if(done.length){
+        const d=new Date(k+'T12:00:00');
+        if(prev){const p=new Date(prev+'T12:00:00');run=Math.round((d-p)/864e5)===1?run+1:1;}else run=1;
+        prev=k;s.best=Math.max(s.best,run);
+      }
+    });
+    // поточна серія: рахується, якщо останній день із виконаними — сьогодні або вчора
+    if(prev){const gap=Math.round((new Date(dkey(new Date())+'T12:00:00')-new Date(prev+'T12:00:00'))/864e5);s.cur=gap<=1?run:0;}
+    return s;
+  },
+  checkAch(){
+    const s=this.stats(),fresh=[];
+    MC_ACH.forEach(a=>{if(!this.d.ach[a.id]&&a.ok(s)){this.d.ach[a.id]=dkey(new Date());fresh.push(a);}});
+    fresh.forEach((a,i)=>setTimeout(()=>this.celebrate(a),400+i*3200));
+  },
+  celebrate(a){
+    $('#apE').textContent=a.e;$('#apN').textContent=a.n;
+    const p=$('#achPop');p.classList.add('on');clearTimeout(this.apT);this.apT=setTimeout(()=>p.classList.remove('on'),2900);
+    if(heroMush)heroMush.reactWith('love',2.8);
+    if(navigator.vibrate){try{navigator.vibrate([12,60,12])}catch(e){}}
+  },
+  /* ---------- малювання ---------- */
+  render(){
+    const t=this.todayStats();
+    // кнопка-кільце в шапці
+    const tot=Math.max(1,t.total||this.d.per),frac=Math.min(1,t.done/tot);
+    $('#mcPrg').style.strokeDashoffset=(125.7*(1-frac)).toFixed(1);
+    $('#mcN').textContent=this.d.on||t.total?t.done+'/'+(t.total||this.d.per):'🍄';
+    $('#btnMicro').classList.toggle('new',t.fresh>0);
+    if(!$('#sheetMicro').classList.contains('on'))return;
+    const s=this.stats();
+    $('#mcBig').textContent=t.done+' з '+(t.total||this.d.per);
+    $('#mcSub').textContent=this.d.on?'дрібничок сьогодні':'дрібнички вимкнено';
+    $('#mcStreak').innerHTML=s.cur>1?`<b>🔥 ${s.cur}</b>днів поспіль`:'';
+    const list=t.arrived.slice().sort((a,b)=>(a.sentAt||a.at)-(b.sentAt||b.at));
+    $('#mcList').innerHTML=list.length?list.map(i=>{
+      const tm=new Date(i.sentAt||i.at),c=this.task(i.id),cat=c?MC_CATS.find(x=>x.id===c.c):null;
+      return `<div class="mc-it ${i.st}" data-id="${esc(i.id)}">
+        <button class="mc-ck" data-ck="${esc(i.id)}" aria-label="${i.st==='done'?'Скасувати':'Зроблено'}">${i.st==='done'?'✓':''}</button>
+        <span class="e">${esc(i.e||'🍄')}</span>
+        <span class="tx">${esc(i.t)}<small>${pad(tm.getHours())}:${pad(tm.getMinutes())}${cat?' · '+esc(cat.n.toLowerCase()):''}${i.x?' · додаткова':''}${i.st==='skip'?' · пропущено':''}</small></span>
+        ${i.st==='sent'?`<button class="mc-sk" data-sk="${esc(i.id)}" aria-label="Пропустити">✕</button>`:''}</div>`;}).join('')
+      :`<div class="mc-empty">${this.d.on?'Поки що жодної. Перша дрібничка вже в дорозі 🍄':'Увімкни дрібнички в налаштуваннях нижче.'}</div>`;
+    $('#mcWait').textContent=t.waiting?(t.waiting===1?'Ще 1 дрібничка в дорозі 🍄':`Ще ${t.waiting} в дорозі 🍄`):'';
+    $$('#mcList [data-ck]').forEach(b=>b.onclick=()=>{const it=t.items.find(x=>x.id===b.dataset.ck);this.mark(b.dataset.ck,it&&it.st==='done'?'sent':'done');});
+    $$('#mcList [data-sk]').forEach(b=>b.onclick=()=>this.mark(b.dataset.sk,'skip'));
+    this.renderChart();this.renderAch(s);this.renderSettings();
+  },
+  renderChart(){
+    const [y,m]=this.month,n=new Date(y,m+1,0).getDate(),today=dkey(new Date());
+    $('#mcMonth').textContent=MC_MONTHS[m]+' '+y;
+    let max=Math.max(3,this.d.per),sumD=0,sumT=0,best=0;
+    const rows=[];
+    for(let d=1;d<=n;d++){
+      const k=y+'-'+pad(m+1)+'-'+pad(d),it=this.d.days[k]||[],done=it.filter(i=>i.st==='done').length,tot=it.filter(i=>i.st!=='plan').length;
+      rows.push({d,k,done,tot});max=Math.max(max,done,tot);sumD+=done;sumT+=tot;best=Math.max(best,done);
+    }
+    $('#mcChart').innerHTML=rows.map(r=>`<div class="mc-bar${r.k===today?' today':''}" title="${r.d}: ${r.done} з ${r.tot}">
+      ${r.tot?`<i style="height:calc(${(r.tot/max*100).toFixed(1)}% - 14px)"></i>`:''}
+      ${r.done?`<b style="height:calc(${(r.done/max*100).toFixed(1)}% - 14px)"></b>`:''}
+      ${r.d===1||r.d%5===0||r.k===today?`<span>${r.d}</span>`:''}</div>`).join('');
+    $('#mcSum').textContent=sumD?`За місяць: ${sumD} з ${sumT}. Найкращий день: ${best}.`:'У цьому місяці ще порожньо.';
+  },
+  renderAch(s){
+    const got=MC_ACH.filter(a=>this.d.ach[a.id]).length;
+    $('#mcAchN').textContent=got+' з '+MC_ACH.length;
+    $('#mcAch').innerHTML=MC_ACH.map(a=>{const ok=this.d.ach[a.id];
+      return `<div class="ach ${ok?'got':'lock'}"><span class="ae">${a.e}</span><b>${esc(a.n)}</b><small>${esc(a.d)}</small></div>`;}).join('');
+  },
+  renderSettings(){
+    $('#mcOn').classList.toggle('on',this.d.on);
+    $('#mcPer').textContent=this.d.per;
+    if(document.activeElement!==$('#mcFrom'))$('#mcFrom').value=hm(this.d.from);
+    if(document.activeElement!==$('#mcTo'))$('#mcTo').value=hm(this.d.to);
+    $('#mcCats').innerHTML=MC_CATS.map(c=>`<button class="mc-cat${this.d.cats[c.id]!==false?' on':''}" data-cat="${c.id}">${c.e} ${esc(c.n)}</button>`).join('');
+    $$('#mcCats [data-cat]').forEach(b=>b.onclick=()=>{const id=b.dataset.cat;this.d.cats[id]=this.d.cats[id]===false;this.push();});
+    const opts=MC_CATS.map(c=>`<option value="${c.id}">${c.e} ${esc(c.n)}</option>`).join('');
+    if(!$('#mcNewC').options.length)$('#mcNewC').innerHTML=opts;
+    $('#mcTasks').innerHTML=this.d.tasks.map(t=>{
+      if(this.editing===t.id)return `<div class="mc-edit" data-edit="${t.id}">
+        <input class="mc-in" value="${esc(t.t)}" maxlength="120" data-et>
+        <div class="mc-add-row"><select class="mc-sel" data-ec>${MC_CATS.map(c=>`<option value="${c.id}"${c.id===t.c?' selected':''}>${c.e} ${esc(c.n)}</option>`).join('')}</select>
+        <button class="btn" data-del="${t.id}">Видалити</button><button class="btn pri" data-save="${t.id}">Зберегти</button></div></div>`;
+      const off=!t.on||this.d.cats[t.c]===false;
+      return `<div class="mc-task${off?' off':''}"><span class="e">${esc(t.e)}</span><span class="tx">${esc(t.t)}</span>
+        <button class="ed" data-ed="${t.id}" aria-label="Змінити">✎</button><div class="sw${t.on?' on':''}" data-tog="${t.id}" role="switch" aria-checked="${t.on}"></div></div>`;}).join('');
+    $$('#mcTasks [data-tog]').forEach(b=>b.onclick=()=>{const t=this.task(b.dataset.tog);t.on=!t.on;this.push();});
+    $$('#mcTasks [data-ed]').forEach(b=>b.onclick=()=>{this.editing=b.dataset.ed;this.render();});
+    $$('#mcTasks [data-save]').forEach(b=>b.onclick=()=>{const box=b.closest('[data-edit]'),t=this.task(b.dataset.save);
+      const v=box.querySelector('[data-et]').value.trim();if(v){t.t=v;t.c=box.querySelector('[data-ec]').value;}
+      this.editing=null;this.push();});
+    $$('#mcTasks [data-del]').forEach(b=>b.onclick=()=>{this.d.tasks=this.d.tasks.filter(x=>x.id!==b.dataset.del);this.editing=null;this.push();toast('Дрібничку видалено');});
+  },
+  /* ---------- старт ---------- */
+  init(){
+    this.load();
+    $('#btnMicro').onclick=()=>this.open();
+    $('#mcClose').onclick=()=>closeSheet('#sheetMicro');
+    $('#mcMore').onclick=()=>this.extra();
+    $('#mcPrev').onclick=()=>{let[y,m]=this.month;m--;if(m<0){m=11;y--;}this.month=[y,m];this.renderChart();};
+    $('#mcNext').onclick=()=>{let[y,m]=this.month;m++;if(m>11){m=0;y++;}this.month=[y,m];this.renderChart();};
+    $('#mcOn').onclick=()=>{this.d.on=!this.d.on;this.push();};
+    $('#mcMinus').onclick=()=>{if(this.d.per>1){this.d.per--;this.push();}};
+    $('#mcPlus').onclick=()=>{if(this.d.per<10){this.d.per++;this.push();}};
+    const tm=()=>{let f=mins($('#mcFrom').value),t=mins($('#mcTo').value);
+      if(t-f<60){toast('Вікно має бути хоча б годину');this.renderSettings();return;}
+      this.d.from=f;this.d.to=t;this.push();};
+    $('#mcFrom').onchange=tm;$('#mcTo').onchange=tm;
+    $('#mcAddBtn').onclick=()=>{const v=$('#mcNewT').value.trim();if(!v){$('#mcNewT').focus();return;}
+      const c=$('#mcNewC').value,cat=MC_CATS.find(x=>x.id===c);this.d.seq=(this.d.seq||this.d.tasks.length)+1;
+      this.d.tasks.push({id:'u'+this.d.seq,t:v,c,e:cat?cat.e:'🍄',on:true});$('#mcNewT').value='';this.push();toast('Дрібничку додано');};
+    if(Native.on&&Native.plug.addListener){try{Native.plug.addListener('microChanged',()=>this.refresh());}catch(e){}}
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')this.refresh();});
+    this.push().then(()=>this.refresh());
+  },
+  /* щохвилини: у браузері відкриваємо ті, що «прийшли»; на зміні дня — новий план */
+  minute(){if(!Native.on){this.planWeb(false);this.render();}else if(this.lastDay!==dkey(new Date())){this.lastDay=dkey(new Date());this.refresh();}}
 };
 
 /* ---------- ніч: грибочок спить ---------- */
@@ -2515,7 +2938,7 @@ $('#ringSnooze').onclick=snoozeRing;
   resetTimer();renderAll();renderLaps();tickWatch();
   tick();setInterval(tick,250);
   applyWakeLock();
-  Native.init();
+  Native.init().catch(()=>{}).then(()=>MC.init());
 })();
 </script>
 </body>
