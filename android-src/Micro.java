@@ -34,6 +34,8 @@ import java.util.Set;
  * рівному відрізку дня (так вони не злипаються). На кожен момент ставиться будильник
  * AlarmManager — застосунок при цьому не працює і батарею не їсть.
  * Коли момент настає, MicroReceiver показує сповіщення з кнопками «Зроблено» і «Пропустити».
+ * На кожну дрібничку є 15 хвилин: потім сповіщення зникає, а дрібничка вважається минулою
+ * (стан "miss") — відкласти її на потім не вийде.
  * Минулі дні складаються в історію, яку веб-частина забирає при відкритті.
  */
 public final class Micro {
@@ -45,6 +47,8 @@ public final class Micro {
     static final String A_DONE = "com.feenko.svitanok.MICRO_DONE";
     static final String A_SKIP = "com.feenko.svitanok.MICRO_SKIP";
     static final String A_PLAN = "com.feenko.svitanok.MICRO_PLAN";
+    /** Скільки живе дрібничка після сповіщення. */
+    static final long WIN = 15 * 60_000L;
     static final int MAXN = 14, RC_FIRE = 7000, RC_DONE = 7100, RC_SKIP = 7200, RC_OPEN = 7300, RC_PLAN = 7999;
 
     private Micro() { }
@@ -83,7 +87,7 @@ public final class Micro {
         JSONObject p;
         try { p = new JSONObject(prefs(c).getString(K_PLAN, "{}")); } catch (Exception e) { p = new JSONObject(); }
         if (!today.equals(p.optString("date"))) {
-            if (p.has("date")) pushHist(c, p);
+            if (p.has("date")) { sweep(c, p); pushHist(c, p); }
             p = new JSONObject();
             try {
                 p.put("date", today); p.put("items", new JSONArray());
@@ -93,7 +97,29 @@ public final class Micro {
             } catch (Exception ignored) { }
             save(c, p);
         }
+        if (sweep(c, p)) save(c, p);
         return p;
+    }
+
+    static boolean live(JSONObject it, long now) {
+        return "sent".equals(it.optString("st")) && now - it.optLong("sentAt", it.optLong("at")) < WIN;
+    }
+
+    /** Дрібнички, чиї 15 хвилин минули, стають «минулими», а їхні сповіщення зникають. */
+    static boolean sweep(Context c, JSONObject p) {
+        JSONArray items = p.optJSONArray("items");
+        if (items == null) return false;
+        long now = System.currentTimeMillis();
+        boolean ch = false;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || !"sent".equals(it.optString("st")) || live(it, now)) continue;
+            try { it.put("st", "miss"); } catch (Exception ignored) { }
+            if (nm != null) nm.cancel(RC_FIRE + i);
+            ch = true;
+        }
+        return ch;
     }
 
     static void save(Context c, JSONObject p) { prefs(c).edit().putString(K_PLAN, p.toString()).apply(); }
@@ -193,8 +219,8 @@ public final class Micro {
             if (it == null || !"plan".equals(it.optString("st"))) continue;
             long a = it.optLong("at");
             if (a <= now) {                                         // пропущені, поки телефон був вимкнений
-                if (now - a < 30 * 60_000L) fire(c, i);              // свіжі — сповіщенням
-                else silentSent(c, i);                               // давні — тихо в список, без купи сповіщень
+                if (now - a < WIN) fire(c, i);                       // свіжі — сповіщенням, з повними 15 хв
+                else silentMiss(c, i);                               // давні — вже минули
                 continue;
             }
             setAlarm(am, a, pi(c, A_FIRE, RC_FIRE + i, i, 0));
@@ -237,12 +263,12 @@ public final class Micro {
         } catch (Exception ignored) { }
     }
 
-    static synchronized void silentSent(Context c, int idx) {
+    static synchronized void silentMiss(Context c, int idx) {
         JSONObject p = plan(c);
         try {
             JSONObject it = p.getJSONArray("items").getJSONObject(idx);
             if (!"plan".equals(it.optString("st"))) return;
-            it.put("st", "sent"); it.put("sentAt", it.optLong("at")); save(c, p);
+            it.put("st", "miss"); it.put("sentAt", it.optLong("at")); save(c, p);
         } catch (Exception ignored) { }
     }
 
@@ -254,12 +280,24 @@ public final class Micro {
             for (int i = 0; i < items.length(); i++) {
                 JSONObject it = items.getJSONObject(i);
                 if (!id.equals(it.optString("id"))) continue;
-                it.put("st", st);
-                if ("done".equals(st)) it.put("doneAt", System.currentTimeMillis()); else it.remove("doneAt");
-                save(c, p);
+                long now = System.currentTimeMillis();
+                String cur = it.optString("st");
+                boolean inTime = now - it.optLong("sentAt", it.optLong("at")) < WIN;
                 NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null && !"sent".equals(st)) nm.cancel(RC_FIRE + i);
-                return true;
+                boolean ok;
+                if ("done".equals(st) || "skip".equals(st)) ok = "sent".equals(cur) && inTime;   // лише поки жива
+                else if ("sent".equals(st)) ok = "done".equals(cur) && inTime;                  // скасувати — теж у межах 15 хв
+                else ok = false;
+                if (ok) {
+                    it.put("st", st);
+                    if ("done".equals(st)) it.put("doneAt", now); else it.remove("doneAt");
+                    if (nm != null && !"sent".equals(st)) nm.cancel(RC_FIRE + i);
+                } else if ("sent".equals(cur) && !inTime) {
+                    it.put("st", "miss");
+                    if (nm != null) nm.cancel(RC_FIRE + i);
+                }
+                save(c, p);
+                return ok;
             }
         } catch (Exception ignored) { }
         return false;
@@ -300,7 +338,8 @@ public final class Micro {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) f |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent tap = PendingIntent.getActivity(c, RC_OPEN + idx, open, f);
         String e = it.optString("e"), t = it.optString("t");
-        Notification n = new NotificationCompat.Builder(c, CHANNEL)
+        long end = it.optLong("sentAt", System.currentTimeMillis()) + WIN;
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_alarm)
                 .setContentTitle((e.isEmpty() ? "" : e + " ") + "Дрібничка від грибочка")
                 .setContentText(t)
@@ -309,9 +348,11 @@ public final class Micro {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
+                .setTimeoutAfter(Math.max(1000L, end - System.currentTimeMillis()))   // через 15 хв зникне само
+                .setWhen(end).setShowWhen(true).setUsesChronometer(true)                // відлік до кінця
                 .addAction(0, "Зроблено ✓", pi(c, A_DONE, RC_DONE + idx, idx, 0))
-                .addAction(0, "Пропустити", pi(c, A_SKIP, RC_SKIP + idx, idx, 0))
-                .build();
-        nm.notify(RC_FIRE + idx, n);
+                .addAction(0, "Пропустити", pi(c, A_SKIP, RC_SKIP + idx, idx, 0));
+        b.getExtras().putBoolean("android.chronometerCountDown", true);
+        nm.notify(RC_FIRE + idx, b.build());
     }
 }
