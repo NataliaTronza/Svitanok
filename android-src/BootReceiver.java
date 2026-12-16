@@ -21,19 +21,7 @@ public class BootReceiver extends BroadcastReceiver {
                 && !a.equals("android.intent.action.QUICKBOOT_POWERON")
                 && !a.equals(Intent.ACTION_MY_PACKAGE_REPLACED)) return;
 
-        try {
-            JSONArray list = new JSONArray(
-                    AlarmPlugin.prefs(ctx).getString(AlarmPlugin.K_LIST, "[]"));
-            long now = System.currentTimeMillis();
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                long at = o.getLong("at");
-                if (at > now) {
-                    AlarmPlugin.schedule(ctx, o.getString("id"), at,
-                            o.optString("label", "Будильник"));
-                }
-            }
-        } catch (Exception ignored) { }
+        try { AlarmPlugin.restoreAll(ctx); } catch (Exception ignored) { }
 
         // дрібнички теж треба перевиставити
         try { Micro.reschedule(ctx); } catch (Exception ignored) { }

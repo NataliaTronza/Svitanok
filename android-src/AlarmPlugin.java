@@ -34,6 +34,7 @@ public class AlarmPlugin extends Plugin {
     public static final String PREFS   = "svitanok";
     public static final String K_LIST  = "scheduled";
     public static final String K_PEND  = "pending";
+    public static final String K_PEND_AT = "pending_at";
     public static final String CHANNEL = "svitanok_alarm_v2";
 
     private static AlarmPlugin instance;
@@ -121,6 +122,8 @@ public class AlarmPlugin extends Plugin {
                     schedule(ctx, id, at, lbl);
                     JSONObject k = new JSONObject();
                     k.put("id", id); k.put("at", at); k.put("label", lbl);
+                    JSONObject rep = a.optJSONObject("rep");
+                    if (rep != null) k.put("rep", rep);       // щоб Android сам знав наступний раз
                     keep.put(k);
                 } catch (Exception ignored) { }
             }
@@ -130,7 +133,85 @@ public class AlarmPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("count", keep.length());
         ret.put("exact", canScheduleExact(ctx));
+        putSysNext(ctx, ret);
         call.resolve(ret);
+    }
+
+    /** Що система вважає наступним будильником (і чи він наш) — для перевірки в налаштуваннях. */
+    static void putSysNext(Context ctx, JSObject ret) {
+        try {
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            AlarmManager.AlarmClockInfo n = am == null ? null : am.getNextAlarmClock();
+            if (n == null) return;
+            ret.put("sysNext", n.getTriggerTime());
+            PendingIntent sh = n.getShowIntent();
+            ret.put("sysOurs", sh != null && ctx.getPackageName().equals(sh.getCreatorPackage()));
+        } catch (Exception ignored) { }
+    }
+
+    /**
+     * Наступний раз для повторюваного будильника — рахує сам Android, без веб-частини.
+     * Дні як у JS: 0 — неділя … 6 — субота. Порожній список — щодня.
+     */
+    static long nextOccur(JSONObject a, long from) {
+        JSONObject r = a.optJSONObject("rep");
+        if (r == null) return 0;
+        int h = r.optInt("h", -1), m = r.optInt("m", 0);
+        if (h < 0) return 0;
+        boolean[] ok = new boolean[7];
+        boolean any = false;
+        JSONArray d = r.optJSONArray("days");
+        if (d != null) for (int i = 0; i < d.length(); i++) {
+            int x = d.optInt(i, -1);
+            if (x >= 0 && x < 7) { ok[x] = true; any = true; }
+        }
+        if (!any) java.util.Arrays.fill(ok, true);
+        for (int i = 0; i < 8; i++) {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTimeInMillis(from);
+            c.add(java.util.Calendar.DAY_OF_MONTH, i);
+            c.set(java.util.Calendar.HOUR_OF_DAY, h);
+            c.set(java.util.Calendar.MINUTE, m);
+            c.set(java.util.Calendar.SECOND, 0);
+            c.set(java.util.Calendar.MILLISECOND, 0);
+            int dow = c.get(java.util.Calendar.DAY_OF_WEEK) - 1;
+            if (c.getTimeInMillis() > from && ok[dow]) return c.getTimeInMillis();
+        }
+        return 0;
+    }
+
+    /**
+     * Будильник щойно спрацював: одразу ставимо наступний раз, не чекаючи веб-частини.
+     * Так ланцюжок не обривається, навіть якщо екран дзвінка не відкрився.
+     */
+    static synchronized void rollNext(Context ctx, String id) {
+        if (id == null || id.startsWith("__")) return;
+        try {
+            JSONArray list = new JSONArray(prefs(ctx).getString(K_LIST, "[]"));
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                if (!id.equals(o.optString("id"))) continue;
+                long nx = nextOccur(o, Math.max(now, o.optLong("at")));
+                if (nx > 0) { schedule(ctx, id, nx, o.optString("label", "Будильник")); o.put("at", nx); }
+            }
+            prefs(ctx).edit().putString(K_LIST, list.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    /** Після перезавантаження: майбутні — як були, минулі повторювані — на наступний раз. */
+    static synchronized void restoreAll(Context ctx) {
+        try {
+            JSONArray list = new JSONArray(prefs(ctx).getString(K_LIST, "[]"));
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                long at = o.getLong("at");
+                if (at <= now) { at = nextOccur(o, now); if (at <= 0) continue; o.put("at", at); }
+                schedule(ctx, o.getString("id"), at, o.optString("label", "Будильник"));
+            }
+            prefs(ctx).edit().putString(K_LIST, list.toString()).apply();
+        } catch (Exception ignored) { }
     }
 
     @PluginMethod
@@ -147,7 +228,7 @@ public class AlarmPlugin extends Plugin {
         SharedPreferences p = prefs(getContext());
         String id = p.getString(K_PEND, null);
         JSObject ret = new JSObject();
-        if (id != null) ret.put("id", id);
+        if (id != null) { ret.put("id", id); ret.put("at", p.getLong(K_PEND_AT, 0)); }
         call.resolve(ret);
     }
 
@@ -155,7 +236,7 @@ public class AlarmPlugin extends Plugin {
     @PluginMethod
     public void clearPending(PluginCall call) {
         Context ctx = getContext();
-        prefs(ctx).edit().remove(K_PEND).apply();
+        prefs(ctx).edit().remove(K_PEND).remove(K_PEND_AT).apply();
         NotificationManager nm =
                 (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         // прибираємо лише сповіщення будильника — дрібнички лишаються
@@ -259,6 +340,7 @@ public class AlarmPlugin extends Plugin {
         ret.put("notifications", notif);
         ret.put("fullScreen", fsi);
         ret.put("overlay", overlay);
+        putSysNext(ctx, ret);
         call.resolve(ret);
     }
 

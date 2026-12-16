@@ -648,6 +648,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-ra
 @keyframes mclife{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .mc-left{font-weight:600;color:var(--text)}
 .mc-ck:disabled{opacity:1}
+.mc-gone{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:12.5px;color:var(--muted);opacity:.75;padding:2px 4px 6px}
+.mc-gone span{white-space:nowrap}
 .mc-it .e{font-size:20px;flex:none;width:26px;text-align:center}
 .mc-it .tx{flex:1;min-width:0;font-size:15px;line-height:1.35}
 .mc-it .tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
@@ -1514,8 +1516,19 @@ function stopPreview(){clearTimeout(previewTO);stopSound();previewId=null;}
 /* ===================== ANDROID: НАТИВНИЙ БУДИЛЬНИК ===================== */
 const Native={
   on:false, plug:null, exact:true, notif:true, fsi:true, overlay:true,
-  count:null, plat:'—', err:'Capacitor не знайдено',
+  count:null, plat:'—', err:'Capacitor не знайдено', sysNext:0, sysOurs:false,
+  readyP:null,_rr:null,
+  /* чекаємо, поки нативний шар запуститься, щоб дзвінок одразу йшов каналом «Будильник» */
+  whenReady(ms){
+    if(this.on||!window.Capacitor)return Promise.resolve();
+    if(!this.readyP)this.readyP=new Promise(r=>this._rr=r);
+    return Promise.race([this.readyP,new Promise(r=>setTimeout(r,ms))]);
+  },
   async init(){
+    if(!this.readyP)this.readyP=new Promise(r=>this._rr=r);
+    try{await this._init();}finally{this._rr&&this._rr();}
+  },
+  async _init(){
     const C=window.Capacitor;
     if(!C){ this.plat='браузер'; this.err='Capacitor не знайдено'; return; }
 
@@ -1539,6 +1552,7 @@ const Native={
     document.addEventListener('visibilitychange',()=>{
       if(document.visibilityState==='visible'){
         this.checkPending();
+        this.sync();
         this.status().then(()=>{ if(!$('#nativeChecks').classList.contains('hidden'))renderChecks(); });
       }
     });
@@ -1554,6 +1568,7 @@ const Native={
         this.notif=r.notifications!==false;
         this.fsi=r.fullScreen!==false;
         this.overlay=r.overlay!==false;
+        if('sysNext'in r){this.sysNext=r.sysNext||0;this.sysOurs=!!r.sysOurs;}
       }
     }catch(e){}
   },
@@ -1561,16 +1576,21 @@ const Native={
     if(!this.on)return;
     const now=Date.now();
     const list=S.alarms.filter(a=>a.enabled&&a.next&&a.next>now)
-      .map(a=>({id:a.id,at:a.next,label:a.label||'Будильник'}));
+      .map(a=>{
+        const o={id:a.id,at:a.next,label:a.label||'Будильник'};
+        if(a.type!=='once'){const [h,m]=a.time.split(':').map(Number);o.rep={h,m,days:(a.days&&a.days.length)?a.days:[0,1,2,3,4,5,6]};}
+        return o;
+      });
     try{
       const r=await this.plug.scheduleAll({alarms:list});
       this.count=r&&typeof r.count==='number'?r.count:list.length;
+      this.sysNext=r&&r.sysNext||0;this.sysOurs=!!(r&&r.sysOurs);
     }catch(e){ this.count=null; this.err='збій планування: '+(e&&e.message||e); }
     this.prepareSounds();
   },
   async checkPending(){
     if(!this.on)return;
-    try{const r=await this.plug.getPending();if(r&&r.id)fireById(r.id);}catch(e){}
+    try{const r=await this.plug.getPending();if(r&&r.id)fireById(r.id,r.at);}catch(e){}
   },
   async clear(){
     if(!this.on)return;
@@ -1626,16 +1646,18 @@ const Native={
   openOverlay(){ if(this.on&&this.plug.openOverlaySettings)this.plug.openOverlaySettings(); },
   test(){ if(this.on&&this.plug.scheduleTest)this.plug.scheduleTest({seconds:15}); }
 };
-function fireById(id){
+function fireById(id,at){
   if(!id||ringing)return;
+  const stale=at&&Date.now()-at>30*60000;      // сигнал був давно, а екран так і не відкрився
   if(id==='__test'){
     startRing({_test:true,label:'Перевірка сигналу',soundId:S.settings.defSound,
                volume:85,duration:30,snooze:0,vibrate:true,fade:false});
     Native.clear();return;
   }
   const a=S.alarms.find(x=>x.id===id);
-  if(a){startRing(a);Native.clear();}
-  else Native.clear();
+  const already=a&&a.rangAt&&Date.now()-a.rangAt<10*60000;   // уже продзвонив (наприклад, сам застосунок)
+  if(a&&!stale&&!already){startRing(a);Native.clear();}
+  else{Native.clear();Native.done();}
 }
 
 /* ===================== РОЗКЛАД ===================== */
@@ -1743,12 +1765,15 @@ function startRing(a){
     ringTO=setTimeout(()=>stopRing(true),RING_CAP*1000);
   }
   if(!a._timer&&!a._test){
+    a.rangAt=Date.now();
     if(a.type==='once'){a.enabled=false;a.next=null;}
-    else a.next=computeNext(a,a.next+1000);
+    else a.next=computeNext(a,Date.now());
     a._snoozed=false; save(); renderAll();
   }
 }
 async function ringSound(a,dur){
+  await Native.whenReady(5000);
+  if(ringing!==a)return;
   if(await Native.play(a,dur)){if(ringing!==a)Native.stopAlarm();return;}
   if(ringing!==a)return;
   playSound(a.soundId||'chimes',{vol:(a.volume==null?80:a.volume)/100,fade:!!a.fade,
@@ -1773,7 +1798,7 @@ function snoozeRing(){
   if(navigator.vibrate){try{navigator.vibrate(0)}catch(e){}}
   $('#ring').classList.remove('on');ringing=null;
   Native.clear();Native.done();
-  a.enabled=true;a._snoozed=true;a.next=Date.now()+mins*60000;
+  a.enabled=true;a._snoozed=true;a.rangAt=0;a.next=Date.now()+mins*60000;
   save();renderAll();toast('Відкладено на '+mins+' хв');
   if(heroMush)heroMush.reactWith('sleep',2.6);
 }
@@ -2404,7 +2429,9 @@ const MC={d:null,month:null,editing:null,
         <span class="e">${esc(i.e||'🍄')}</span>
         <span class="tx">${esc(i.t)}<small>${pad(tm.getHours())}:${pad(tm.getMinutes())}${cat?' · '+esc(cat.n.toLowerCase()):''}${i.x?' · додаткова':''}${live?` · <b class="mc-left">ще ${Math.max(1,Math.ceil(lf/60000))} хв</b>`:''}</small></span>
         ${live?`<button class="mc-sk" data-sk="${esc(i.id)}" aria-label="Пропустити">✕</button>`:''}</div>`;}).join('')
-      :`<div class="mc-empty">${!this.d.on?'Увімкни дрібнички в налаштуваннях нижче.':t.waiting?'Поки тихо. Дрібничка прийде сповіщенням, і на неї буде 15 хвилин 🍄':'На сьогодні дрібнички скінчилися 🌙'}</div>`;
+      :''; const gone=t.items.filter(i=>i.st==='miss').sort((a,b)=>(a.sentAt||a.at)-(b.sentAt||b.at));
+    $('#mcList').innerHTML+=(gone.length?`<div class="mc-gone">Минули: ${gone.map(i=>{const d=new Date(i.sentAt||i.at);return `<span>${esc(i.e||'🍄')} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>`;}).join('')}</div>`:'')
+      +(list.length?'':`<div class="mc-empty">${!this.d.on?'Увімкни дрібнички в налаштуваннях нижче.':t.waiting?'Поки тихо. Дрібничка прийде сповіщенням, і на неї буде 15 хвилин 🍄':'На сьогодні дрібнички скінчилися 🌙'}</div>`);
     $('#mcWait').textContent=t.waiting?(t.waiting===1?'Ще 1 дрібничка в дорозі 🍄':`Ще ${t.waiting} в дорозі 🍄`):'';
     $$('#mcList [data-ck]').forEach(b=>b.onclick=()=>{const it=t.items.find(x=>x.id===b.dataset.ck);this.mark(b.dataset.ck,it&&it.st==='done'?'sent':'done');});
     $$('#mcList [data-sk]').forEach(b=>b.onclick=()=>this.mark(b.dataset.sk,'skip'));
@@ -2793,7 +2820,14 @@ async function load(){
   if(Array.isArray(al))S.alarms=al;
   if(Array.isArray(sn))S.sounds=sn;
   if(st)S.settings={...DEF_SETTINGS,...st};
-  S.alarms.forEach(a=>{if(a.enabled)a.next=computeNext(a);});
+  // Не перераховуємо next наосліп: якщо застосунок стартує саме в момент дзвінка,
+  // це перенесло б його на завтра, а дзвінок — ще на день далі (пропущений ранок).
+  // Минулі next розбере checkAlarms; виправляємо лише відсутні й «застрибнуті» вперед.
+  S.alarms.forEach(a=>{
+    if(!a.enabled)return;
+    const reg=computeNext(a);
+    if(!a.next||(!a._snoozed&&a.type!=='once'&&reg&&a.next>reg))a.next=reg;
+  });
 }
 
 /* ===================== ПОДІЇ ===================== */
@@ -2914,8 +2948,16 @@ function renderChecks(){
   $('#ivBridge').textContent = Native.on?'✓':'!';
   $('#ivBridge').style.color = Native.on?'var(--accent)':'#E0705F';
   const c=Native.count;
+  let sys='';
+  if(Native.on&&c>0){
+    const hm=t=>{const d=new Date(t);return DAY_SHORT[d.getDay()].toLowerCase()+' '+pad(d.getHours())+':'+pad(d.getMinutes());};
+    const ours=Math.min(...S.alarms.filter(a=>a.enabled&&a.next>Date.now()).map(a=>a.next));
+    if(Native.sysNext&&Native.sysOurs)sys=' · у системі: '+hm(Native.sysNext);
+    else if(Native.sysNext&&Native.sysNext<=ours)sys=' · раніше дзвонить інший застосунок ('+hm(Native.sysNext)+')';
+    else sys=' · система його не бачить!';
+  }
   $('#stCount').textContent = !Native.on ? 'нативний шар вимкнено'
-    : (c===null?'не вдалося':(c===0?'жодного активного будильника':c+' шт'));
+    : (c===null?'не вдалося':(c===0?'жодного активного будильника':c+' шт'+sys));
   $('#ivCount').textContent = (Native.on&&c>0)?'✓':(Native.on&&c===0?'—':'!');
   $('#ivCount').style.color = (Native.on&&c>0)?'var(--accent)':'var(--muted)';
   $$('.permrow').forEach(el=>el.classList.toggle('hidden',!Native.on));

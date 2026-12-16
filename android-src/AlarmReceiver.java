@@ -42,7 +42,8 @@ public class AlarmReceiver extends BroadcastReceiver {
             wl.acquire(60_000L);
         }
 
-        AlarmPlugin.prefs(ctx).edit().putString(AlarmPlugin.K_PEND, id).apply();
+        AlarmPlugin.prefs(ctx).edit().putString(AlarmPlugin.K_PEND, id)
+                .putLong(AlarmPlugin.K_PEND_AT, System.currentTimeMillis()).apply();
 
         Intent open = new Intent(ctx, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
@@ -84,6 +85,9 @@ public class AlarmReceiver extends BroadcastReceiver {
         if (nm != null) nm.notify(id.hashCode(), n);
 
         try { ctx.startActivity(open); } catch (Exception ignored) { }
+
+        // наступний раз ставимо одразу тут — ланцюжок не залежить від того, чи відкрився екран
+        try { AlarmPlugin.rollNext(ctx, id); } catch (Exception ignored) { }
 
         AlarmPlugin.emitFired(id);
 

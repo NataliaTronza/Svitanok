@@ -42,7 +42,7 @@ public final class Micro {
 
     static final String K_CFG = "micro_cfg", K_PLAN = "micro_plan", K_HIST = "micro_hist",
             K_OPEN = "micro_open", K_RECENT = "micro_recent";
-    static final String CHANNEL = "svitanok_micro";
+    static final String CHANNEL = "svitanok_micro2";   // v2: спливає зверху, щоб не проґавити за 15 хв
     static final String A_FIRE = "com.feenko.svitanok.MICRO_FIRE";
     static final String A_DONE = "com.feenko.svitanok.MICRO_DONE";
     static final String A_SKIP = "com.feenko.svitanok.MICRO_SKIP";
@@ -322,7 +322,8 @@ public final class Micro {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null || nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Дрібнички", NotificationManager.IMPORTANCE_DEFAULT);
+        try { nm.deleteNotificationChannel("svitanok_micro"); } catch (Exception ignored) { }
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Дрібнички", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Маленькі справи від грибочка протягом дня");
         nm.createNotificationChannel(ch);
     }
@@ -344,7 +345,7 @@ public final class Micro {
                 .setContentTitle((e.isEmpty() ? "" : e + " ") + "Дрібничка від грибочка")
                 .setContentText(t)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(t))
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(tap)
                 .setAutoCancel(true)
